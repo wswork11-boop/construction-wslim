@@ -89,7 +89,14 @@ export async function apiFetch<T = any>(
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err: any = new Error(data.message || `Request failed with ${res.status}`);
+    let message = data.message || `Request failed with ${res.status}`;
+    if (Array.isArray(data.details) && data.details.length > 0) {
+      const detailText = data.details
+        .map((d: any) => (d.path ? `${d.path}: ${d.message}` : d.message))
+        .join('; ');
+      message = `${message} (${detailText})`;
+    }
+    const err: any = new Error(message);
     err.statusCode = res.status;
     err.code = data.code;
     err.details = data.details;

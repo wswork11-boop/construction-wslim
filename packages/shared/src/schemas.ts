@@ -372,7 +372,7 @@ export const DailyReportInputSchema = z.object({
   longitude: z.number().min(-180).max(180).nullable().optional(),
   deviceCreatedAt: z.string().datetime().nullable().optional(),
   manpower: z.array(DailyReportManpowerInputSchema),
-  photos: z.array(DailyReportPhotoInputSchema).min(1).max(20),
+  photos: z.array(DailyReportPhotoInputSchema).max(20).default([]),
   progress: z.array(DailyReportProgressInputSchema).optional(),
 });
 export type DailyReportInput = z.infer<typeof DailyReportInputSchema>;
