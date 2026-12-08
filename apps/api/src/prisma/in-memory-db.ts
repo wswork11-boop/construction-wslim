@@ -1213,6 +1213,8 @@ export class InMemoryDatabase {
         (d) => ({
           id: d.id ?? uuidv7(),
           number: d.number,
+          rootId: d.rootId ?? d.id ?? null,
+          revisionNo: Number(d.revisionNo ?? 0),
           projectId: d.projectId,
           reportDate: toDate(d.reportDate),
           periodFrom: d.periodFrom ? toDate(d.periodFrom) : null,
@@ -1250,6 +1252,8 @@ export class InMemoryDatabase {
         (d) => ({
           id: d.id ?? uuidv7(),
           number: d.number,
+          rootId: d.rootId ?? d.id ?? null,
+          revisionNo: Number(d.revisionNo ?? 0),
           projectId: d.projectId,
           inspectionDate: toDate(d.inspectionDate),
           title: d.title,
@@ -1267,6 +1271,8 @@ export class InMemoryDatabase {
         (d) => ({
           id: d.id ?? uuidv7(),
           number: d.number,
+          rootId: d.rootId ?? d.id ?? null,
+          revisionNo: Number(d.revisionNo ?? 0),
           projectId: d.projectId,
           surveyDate: toDate(d.surveyDate),
           title: d.title,

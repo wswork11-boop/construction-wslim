@@ -263,6 +263,18 @@ export const DilapidationReportsPage: React.FC = () => {
     }
   };
 
+  const handleRevise = async (id: string) => {
+    try {
+      const revised = await apiFetch(`/dilapidation-reports/${id}/revise`, {
+        method: 'POST',
+      });
+      await loadReports(selectedProjectId);
+      setSelectedReport(revised);
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
   const handleDownloadPdf = (dr: any) => {
     apiDownload(`/dilapidation-reports/${dr.id}/pdf`, `${dr.number}.pdf`).catch((err) =>
       setError(err.message),
@@ -568,6 +580,12 @@ export const DilapidationReportsPage: React.FC = () => {
                   onClick={() => handleDownloadPdf(selectedReport)}
                 >
                   Download PDF
+                </button>
+                <button
+                  className="btn sm"
+                  onClick={() => handleRevise(selectedReport.id)}
+                >
+                  Revise (Rev A/B...)
                 </button>
                 {selectedReport.status === 'DRAFT' && (
                   <>

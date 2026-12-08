@@ -961,6 +961,8 @@ model Expense {
 model DilapidationReport {
   id              String             @id @default(uuid(7)) @db.Uuid
   number          String             @unique
+  rootId          String?            @db.Uuid
+  revisionNo      Int                @default(0)
   projectId       String             @db.Uuid
   surveyDate      DateTime           @db.Date
   title           String

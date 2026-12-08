@@ -285,6 +285,8 @@ export class QuotationsService {
       : null;
     const fallbackCompany = await this.companyService.getCompany(user);
     const resolvedCompanyId = dto.companyId ?? project?.companyId ?? fallbackCompany.id;
+    const resolvedCompany = await this.companyService.getCompanyById(resolvedCompanyId);
+    const companyCode = resolvedCompany?.code || null;
 
     const taxRateMap = await this.resolveTaxRates(dto.sections);
     const calculated = QuotationCalculator.calculate({
@@ -307,8 +309,13 @@ export class QuotationsService {
     return this.prisma.$transaction(async (tx: any) => {
       const id = uuidv7();
       const issueDate = dto.issueDate ? new Date(dto.issueDate) : new Date(getKlTodayString());
-      const rawSeq = await this.sequenceService.next('QT', tx, issueDate.getUTCFullYear());
-      const number = formatQuotationBaseNumber(rawSeq, clientCode);
+      const rawSeq = await this.sequenceService.next(
+        'QT',
+        tx,
+        issueDate.getUTCFullYear(),
+        companyCode,
+      );
+      const number = formatQuotationBaseNumber(rawSeq, clientCode, companyCode);
 
       await tx.quotation.create({
         data: {
@@ -845,12 +852,19 @@ export class QuotationsService {
     }
     const client = await this.prisma.client.findUnique({ where: { id: rawSource.clientId } });
     const clientCode = client ? deriveClientCode(client.name, client.code) : 'CLI';
+    const dupCompany = await this.companyService.getCompanyById(rawSource.companyId);
+    const dupCompanyCode = dupCompany?.code || null;
 
     return this.prisma.$transaction(async (tx: any) => {
       const newId = uuidv7();
       const issueDate = new Date(getKlTodayString());
-      const rawSeq = await this.sequenceService.next('QT', tx, issueDate.getUTCFullYear());
-      const newNumber = formatQuotationBaseNumber(rawSeq, clientCode);
+      const rawSeq = await this.sequenceService.next(
+        'QT',
+        tx,
+        issueDate.getUTCFullYear(),
+        dupCompanyCode,
+      );
+      const newNumber = formatQuotationBaseNumber(rawSeq, clientCode, dupCompanyCode);
 
       await tx.quotation.create({
         data: {

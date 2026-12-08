@@ -1239,9 +1239,9 @@ export class InvoicesService {
     const issueYear = new Date(`${issueDateYmd}T00:00:00.000Z`).getUTCFullYear();
 
     return this.prisma.$transaction(async (tx: any) => {
-      // Unbroken tax invoice sequence (INV-26-0001) across all invoice types!
-      const rawSeq = await this.sequenceService.next('INV', tx, issueYear);
-      const number = formatTaxInvoiceNumber(rawSeq);
+      // Unbroken tax invoice sequence (e.g. CB-INV-26-0001) scoped per company
+      const rawSeq = await this.sequenceService.next('INV', tx, issueYear, company.code);
+      const number = formatTaxInvoiceNumber(rawSeq, company.code);
 
       await tx.invoice.update({
         where: { id },
@@ -1443,12 +1443,19 @@ export class InvoicesService {
       );
     }
 
+    const cnProject = inv.projectId
+      ? await this.prisma.project.findUnique({ where: { id: inv.projectId } })
+      : null;
+    const cnCompany = await this.companyService.getCompanyById(
+      inv.companyId ?? cnProject?.companyId,
+    );
+
     const issueDateYmd = dto.issueDate || getKlTodayString();
     const issueYear = new Date(`${issueDateYmd}T00:00:00.000Z`).getUTCFullYear();
 
     return this.prisma.$transaction(async (tx: any) => {
-      const rawSeq = await this.sequenceService.next('CN', tx, issueYear);
-      const number = formatTaxInvoiceNumber(rawSeq);
+      const rawSeq = await this.sequenceService.next('CN', tx, issueYear, cnCompany.code);
+      const number = formatTaxInvoiceNumber(rawSeq, cnCompany.code);
 
       const cn = await tx.creditNote.create({
         data: {

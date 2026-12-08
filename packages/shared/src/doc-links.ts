@@ -33,13 +33,15 @@ export function cleanProjectCodeToken(projectCode: string): string {
 export function formatQuotationBaseNumber(
   seqNumber: string,
   clientCode: string,
+  companyCode?: string | null,
 ): string {
-  // Converts e.g. QT-2026-0014 + ACM -> QT-26-014-ACM
-  const match = /^QT-(\d{4})-(\d+)$/.exec(seqNumber);
+  // Converts e.g. QT-2026-0014 (or CB-QT-2026-0014) + ACM -> CB-QT-26-014-ACM
+  const match = /^(?:([A-Z0-9]+)-)?QT-(\d{4})-(\d+)$/.exec(seqNumber);
   if (match) {
-    const yy = match[1].slice(-2);
-    const seq3 = String(Number(match[2])).padStart(3, '0');
-    return `QT-${yy}-${seq3}-${clientCode}`;
+    const co = companyCode?.trim().toUpperCase() || match[1];
+    const yy = match[2].slice(-2);
+    const seq3 = String(Number(match[3])).padStart(3, '0');
+    return co ? `${co}-QT-${yy}-${seq3}-${clientCode}` : `QT-${yy}-${seq3}-${clientCode}`;
   }
   return seqNumber;
 }
@@ -51,12 +53,12 @@ export function formatQuotationRevisionRef(baseNumber: string, revisionNo: numbe
 }
 
 export function deriveProjectCodeFromQuotation(quotationNumber: string): string {
-  // e.g. QT-26-014-ACM or QT-26-014-ACM-R1 -> P26-014
-  const match2 = /^QT-(\d{2})-(\d{3,4})/i.exec(quotationNumber);
+  // e.g. CB-QT-26-014-ACM or QT-26-014-ACM-R1 -> P26-014
+  const match2 = /^(?:[A-Z0-9]+-)?QT-(\d{2})-(\d{3,4})/i.exec(quotationNumber);
   if (match2) {
     return `P${match2[1]}-${match2[2]}`;
   }
-  const match4 = /^QT-(\d{4})-(\d+)/i.exec(quotationNumber);
+  const match4 = /^(?:[A-Z0-9]+-)?QT-(\d{4})-(\d+)/i.exec(quotationNumber);
   if (match4) {
     const yy = match4[1].slice(-2);
     const seq3 = String(Number(match4[2])).padStart(3, '0');
@@ -65,29 +67,78 @@ export function deriveProjectCodeFromQuotation(quotationNumber: string): string 
   return `P26-001`;
 }
 
-export function formatDailyReportNumber(projectCode: string, reportDateYmd: string): string {
-  // e.g. P26-014 + 2026-11-19 -> DR-P26014-20261119
+export function formatDailyReportNumber(
+  projectCode: string,
+  reportDateYmd: string,
+  companyCode?: string | null,
+): string {
+  // e.g. CB + P26-014 + 2026-11-19 -> CB-DR-P26014-20261119
   const projToken = cleanProjectCodeToken(projectCode);
   const dateToken = reportDateYmd.slice(0, 10).replace(/-/g, '');
-  return `DR-${projToken}-${dateToken}`;
+  const co = companyCode?.trim().toUpperCase();
+  return co ? `${co}-DR-${projToken}-${dateToken}` : `DR-${projToken}-${dateToken}`;
 }
 
-export function formatProgressReportNumber(projectCode: string, seqNo: number): string {
-  // e.g. P26-014 + 1 -> PR-P26014-001
+export function formatProgressReportNumber(
+  projectCode: string,
+  seqNo: number,
+  companyCode?: string | null,
+): string {
+  // e.g. CB + P26-014 + 1 -> CB-PR-P26014-001
   const projToken = cleanProjectCodeToken(projectCode);
-  return `PR-${projToken}-${String(seqNo).padStart(3, '0')}`;
+  const co = companyCode?.trim().toUpperCase();
+  const seq = String(seqNo).padStart(3, '0');
+  return co ? `${co}-PR-${projToken}-${seq}` : `PR-${projToken}-${seq}`;
 }
 
-export function formatInspectionReportNumber(projectCode: string, seqNo: number): string {
-  // e.g. P26-014 + 5 -> IR-P26014-005
+export function formatInspectionReportNumber(
+  projectCode: string,
+  seqNo: number,
+  companyCode?: string | null,
+): string {
+  // e.g. CB + P26-014 + 5 -> CB-IR-P26014-005
   const projToken = cleanProjectCodeToken(projectCode);
-  return `IR-${projToken}-${String(seqNo).padStart(3, '0')}`;
+  const co = companyCode?.trim().toUpperCase();
+  const seq = String(seqNo).padStart(3, '0');
+  return co ? `${co}-IR-${projToken}-${seq}` : `IR-${projToken}-${seq}`;
 }
 
-export function formatDilapidationReportNumber(projectCode: string, seqNo: number): string {
-  // e.g. P26-014 + 1 -> DIL-P26014-001
+export function formatDilapidationRevisionSuffix(revisionNo: number): string {
+  if (!revisionNo || revisionNo <= 0) return '';
+  let n = revisionNo;
+  let suffix = '';
+  while (n > 0) {
+    n--;
+    suffix = String.fromCharCode(65 + (n % 26)) + suffix;
+    n = Math.floor(n / 26);
+  }
+  return suffix;
+}
+
+export function formatDilapidationReportNumber(
+  projectCode: string,
+  seqNo: number,
+  opts?: {
+    companyCode?: string | null;
+    clientCode?: string | null;
+    revisionNo?: number;
+  },
+): string {
+  // Style A: CB-DIL-ACM-P26014-001 (with optional revision A, B, C...)
   const projToken = cleanProjectCodeToken(projectCode);
-  return `DIL-${projToken}-${String(seqNo).padStart(3, '0')}`;
+  const seq = String(seqNo).padStart(3, '0');
+  const revSuffix = formatDilapidationRevisionSuffix(opts?.revisionNo ?? 0);
+  const parts: string[] = [];
+  if (opts?.companyCode?.trim()) {
+    parts.push(opts.companyCode.trim().toUpperCase());
+  }
+  parts.push('DIL');
+  if (opts?.clientCode?.trim()) {
+    parts.push(opts.clientCode.trim().toUpperCase());
+  }
+  parts.push(projToken);
+  parts.push(`${seq}${revSuffix}`);
+  return parts.join('-');
 }
 
 export function formatVariationOrderNumbers(
@@ -118,20 +169,24 @@ export function formatVariationOrderNumbers(
   };
 }
 
-export function formatTaxInvoiceNumber(rawSeqNumber: string): string {
-  // Converts INV-2026-0045 -> INV-26-0045
-  const match = /^([A-Z]+)-(\d{4})-(\d+)$/.exec(rawSeqNumber);
+export function formatTaxInvoiceNumber(rawSeqNumber: string, companyCode?: string | null): string {
+  // Converts INV-2026-0045 (or CB-INV-2026-0045) -> CB-INV-26-0045
+  const match = /^(?:([A-Z0-9]+)-)?([A-Z]+)-(\d{4})-(\d+)$/.exec(rawSeqNumber);
   if (match) {
-    return `${match[1]}-${match[2].slice(-2)}-${match[3]}`;
+    const co = companyCode?.trim().toUpperCase() || match[1];
+    const base = `${match[2]}-${match[3].slice(-2)}-${match[4]}`;
+    return co ? `${co}-${base}` : base;
   }
   return rawSeqNumber;
 }
 
-export function formatExpenseNumber(rawSeqNumber: string): string {
-  // Converts EXP-2026-0001 -> EXP-26-0001
-  const match = /^([A-Z]+)-(\d{4})-(\d+)$/.exec(rawSeqNumber);
+export function formatExpenseNumber(rawSeqNumber: string, companyCode?: string | null): string {
+  // Converts EXP-2026-0001 (or CB-EXP-2026-0001) -> CB-EXP-26-0001
+  const match = /^(?:([A-Z0-9]+)-)?([A-Z]+)-(\d{4})-(\d+)$/.exec(rawSeqNumber);
   if (match) {
-    return `${match[1]}-${match[2].slice(-2)}-${match[3]}`;
+    const co = companyCode?.trim().toUpperCase() || match[1];
+    const base = `${match[2]}-${match[3].slice(-2)}-${match[4]}`;
+    return co ? `${co}-${base}` : base;
   }
   return rawSeqNumber;
 }

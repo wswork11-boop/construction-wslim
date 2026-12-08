@@ -1117,6 +1117,10 @@ ALTER TABLE "DilapidationReport" ADD CONSTRAINT "DilapidationReport_surveyorId_f
 ALTER TABLE "DilapidationItem" ADD CONSTRAINT "DilapidationItem_dilapidationReportId_fkey" FOREIGN KEY ("dilapidationReportId") REFERENCES "DilapidationReport"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "DilapidationItem" ADD CONSTRAINT "DilapidationItem_photoFileId_fkey" FOREIGN KEY ("photoFileId") REFERENCES "File"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
+ALTER TABLE "DilapidationReport" ADD COLUMN IF NOT EXISTS "rootId" UUID;
+ALTER TABLE "DilapidationReport" ADD COLUMN IF NOT EXISTS "revisionNo" INTEGER NOT NULL DEFAULT 0;
+
+
 
 
 

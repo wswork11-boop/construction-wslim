@@ -3,6 +3,7 @@ import { v7 as uuidv7 } from 'uuid';
 import {
   DailyReportInput,
   DailyReportStatus,
+  deriveClientCode,
   DilapidationReportInput,
   DilapidationStatus,
   formatDailyReportNumber,
@@ -243,7 +244,10 @@ export class DailyReportsService {
     id: string,
     dto: DailyReportInput,
   ): Promise<{ created: boolean; report: any }> {
-    const project = await this.prisma.project.findUnique({ where: { id: dto.projectId } });
+    const project = await this.prisma.project.findUnique({
+      where: { id: dto.projectId },
+      include: { company: true },
+    });
     if (!project) {
       throw AppException.notFound('NOT_FOUND', 'Project not found');
     }
@@ -302,7 +306,7 @@ export class DailyReportsService {
       await this.filesService.verifyAndMarkReady(p.fileId);
     }
 
-    const docNumber = formatDailyReportNumber(project.code, dto.reportDate);
+    const docNumber = formatDailyReportNumber(project.code, dto.reportDate, project.company?.code);
 
     return this.prisma.$transaction(async (tx: any) => {
       const created = !existingById;
@@ -519,14 +523,21 @@ export class DailyReportsService {
   }
 
   async createProgressReport(user: AuthUser, projectId: string, dto: ProgressReportCreate) {
-    const project = await this.prisma.project.findUnique({ where: { id: projectId } });
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      include: { company: true },
+    });
     if (!project) {
       throw AppException.notFound('NOT_FOUND', 'Project not found');
     }
     await this.projectAccessService.assertMember(user, projectId);
 
     const existingCount = await this.prisma.progressReport.count({ where: { projectId } });
-    const number = formatProgressReportNumber(project.code, existingCount + 1);
+    const number = formatProgressReportNumber(
+      project.code,
+      existingCount + 1,
+      project.company?.code,
+    );
     const reportDate = dto.reportDate ? new Date(dto.reportDate) : new Date(getKlTodayDateStr());
 
     let overallPercent = dto.overallPercent || '0.00';
@@ -610,14 +621,21 @@ export class DailyReportsService {
   }
 
   async createInspectionReport(user: AuthUser, projectId: string, dto: InspectionReportCreate) {
-    const project = await this.prisma.project.findUnique({ where: { id: projectId } });
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      include: { company: true },
+    });
     if (!project) {
       throw AppException.notFound('NOT_FOUND', 'Project not found');
     }
     await this.projectAccessService.assertMember(user, projectId);
 
     const existingCount = await this.prisma.inspectionReport.count({ where: { projectId } });
-    const number = formatInspectionReportNumber(project.code, existingCount + 1);
+    const number = formatInspectionReportNumber(
+      project.code,
+      existingCount + 1,
+      project.company?.code,
+    );
     const inspectionDate = dto.inspectionDate
       ? new Date(dto.inspectionDate)
       : new Date(getKlTodayDateStr());
@@ -645,6 +663,8 @@ export class DailyReportsService {
     return {
       id: dr.id,
       number: dr.number,
+      rootId: dr.rootId ?? dr.id,
+      revisionNo: Number(dr.revisionNo ?? 0),
       projectId: dr.projectId,
       ...(dr.project
         ? {
@@ -753,7 +773,10 @@ export class DailyReportsService {
     projectId: string,
     dto: DilapidationReportInput,
   ) {
-    const project = await this.prisma.project.findUnique({ where: { id: projectId } });
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      include: { company: true, client: true },
+    });
     if (!project) {
       throw AppException.notFound('NOT_FOUND', 'Project not found');
     }
@@ -766,8 +789,17 @@ export class DailyReportsService {
       }
     }
 
-    const existingCount = await this.prisma.dilapidationReport.count({ where: { projectId } });
-    const number = formatDilapidationReportNumber(project.code, existingCount + 1);
+    const clientCode = project.client
+      ? deriveClientCode(project.client.name, project.client.code)
+      : null;
+    const existingBaseCount = await this.prisma.dilapidationReport.count({
+      where: { projectId, revisionNo: 0 },
+    });
+    const number = formatDilapidationReportNumber(project.code, existingBaseCount + 1, {
+      companyCode: project.company?.code,
+      clientCode,
+      revisionNo: 0,
+    });
     const surveyDate = dto.surveyDate
       ? new Date(`${dto.surveyDate}T00:00:00.000Z`)
       : new Date(`${getKlTodayDateStr()}T00:00:00.000Z`);
@@ -777,6 +809,8 @@ export class DailyReportsService {
       await tx.dilapidationReport.create({
         data: {
           id,
+          rootId: id,
+          revisionNo: 0,
           number,
           projectId,
           surveyDate,
@@ -896,6 +930,97 @@ export class DailyReportsService {
       data: { status: DilapidationStatus.FINAL },
     });
     return this.getDilapidationReportById(user, id);
+  }
+
+  async reviseDilapidationReport(user: AuthUser, id: string) {
+    const source = await this.prisma.dilapidationReport.findUnique({
+      where: { id },
+      include: { items: { orderBy: { sortOrder: 'asc' } } },
+    });
+    if (!source) {
+      throw AppException.notFound('NOT_FOUND', 'Dilapidation report not found');
+    }
+    await this.projectAccessService.assertMember(user, source.projectId);
+
+    const project = await this.prisma.project.findUnique({
+      where: { id: source.projectId },
+      include: { company: true, client: true },
+    });
+    if (!project) {
+      throw AppException.notFound('NOT_FOUND', 'Project not found');
+    }
+
+    const rootId = source.rootId ?? source.id;
+    const siblings = await this.prisma.dilapidationReport.findMany({
+      where: { rootId },
+    });
+    const maxRev = siblings.reduce(
+      (max: number, r: any) => Math.max(max, Number(r.revisionNo ?? 0)),
+      Number(source.revisionNo ?? 0),
+    );
+    const nextRevisionNo = maxRev + 1;
+
+    const seqMatch = /-(\d+)[A-Z]*$/.exec(source.number || '');
+    const seqNo = seqMatch ? Number(seqMatch[1]) : 1;
+    const clientCode = project.client
+      ? deriveClientCode(project.client.name, project.client.code)
+      : null;
+    const number = formatDilapidationReportNumber(project.code, seqNo, {
+      companyCode: project.company?.code,
+      clientCode,
+      revisionNo: nextRevisionNo,
+    });
+
+    return this.prisma.$transaction(async (tx: any) => {
+      const newId = uuidv7();
+      await tx.dilapidationReport.create({
+        data: {
+          id: newId,
+          rootId,
+          revisionNo: nextRevisionNo,
+          number,
+          projectId: source.projectId,
+          surveyDate: source.surveyDate,
+          title: source.title,
+          propertyAddress: source.propertyAddress ?? null,
+          ownerName: source.ownerName ?? null,
+          ownerContact: source.ownerContact ?? null,
+          summary: source.summary ?? null,
+          status: DilapidationStatus.DRAFT,
+          surveyorId: user.id,
+        },
+      });
+
+      const sourceItems = source.items || [];
+      for (let i = 0; i < sourceItems.length; i++) {
+        const it = sourceItems[i];
+        await tx.dilapidationItem.create({
+          data: {
+            id: uuidv7(),
+            dilapidationReportId: newId,
+            sortOrder: i,
+            location: it.location,
+            element: it.element ?? null,
+            condition: it.condition,
+            description: it.description,
+            photoFileId: it.photoFileId ?? null,
+          },
+        });
+      }
+
+      const full = await this.getDilapidationReportById(user, newId, tx);
+      await this.auditService.log(
+        {
+          userId: user.id,
+          entity: 'DilapidationReport',
+          entityId: newId,
+          action: 'REVISE',
+          after: full,
+        },
+        tx,
+      );
+      return full;
+    });
   }
 
   async generateDilapidationReportPdf(user: AuthUser, id: string) {

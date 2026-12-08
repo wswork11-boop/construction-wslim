@@ -13,7 +13,7 @@ Depends on: 01-foundation, 03-daily-reports, 08-multi-company-and-project-assign
 
 ### Acceptance criteria
 
-- AC1: Every Dilapidation Report is linked to a `Project` and assigned a sequential number `DIL-<ProjectCode>-<Seq>` (e.g. `DIL-P26014-001`) via `formatDilapidationReportNumber`.
+- AC1: Every Dilapidation Report is linked to a `Project` and assigned a Style A sequential number `{CO}-DIL-{CLIENT}-{ProjectCode}-{Seq}{Rev}` (e.g. `CB-DIL-ACM-P26014-001`, or `DIL-P26014-001` when company/client codes are absent) via `formatDilapidationReportNumber`, with optional A/B/C... revision suffixes (`...001A`, `...001B`) via `POST /api/v1/dilapidation-reports/:id/revise`.
 - AC2: Each Dilapidation Report has `surveyDate`, `title`, `propertyAddress`, `ownerName`, `ownerContact`, `summary`, `status` (`DRAFT` | `FINAL`), and an ordered list of `DilapidationItem` rows (`location`, `element`, `condition`, `description`, optional `photoFileId`).
 - AC3: Uploaded item photos are verified and marked `READY` via `FilesService` and stored in S3/R2 (`DAILY_REPORT_PHOTO` / `DILAPIDATION_PHOTO`).
 - AC4: `PROJECT_MANAGER` and `SITE_STAFF` can only list, view, or create dilapidation reports for projects they are assigned to (`403 NOT_PROJECT_MEMBER` otherwise). `OFFICE` users only see projects in their assigned companies.
@@ -58,6 +58,7 @@ Depends on: 01-foundation, 03-daily-reports, 08-multi-company-and-project-assign
 | GET | `/api/v1/dilapidation-reports/:id` | Project members / OWNER / OFFICE |
 | PUT | `/api/v1/dilapidation-reports/:id` | Project members / OWNER / OFFICE (DRAFT only) |
 | POST | `/api/v1/dilapidation-reports/:id/finalize` | OWNER, OFFICE, PROJECT_MANAGER |
+| POST | `/api/v1/dilapidation-reports/:id/revise` | Project members / OWNER / OFFICE |
 | GET | `/api/v1/dilapidation-reports/:id/pdf` | Project members / OWNER / OFFICE |
 
 ### Screens
@@ -72,3 +73,4 @@ Depends on: 01-foundation, 03-daily-reports, 08-multi-company-and-project-assign
 - [x] T03 Implement backend endpoints in `DailyReportsService`, `DailyReportsController`, `FilesService`, and `PdfService`
 - [x] T04 Build Web `DilapidationReportsPage`, add sidebar link in `Layout.tsx`, and integrate into `ProjectDetailPage.tsx`
 - [x] T05 Verify TypeScript compilation and end-to-end dilapidation report creation & PDF export
+- [x] T06 Support Style A (`{CO}-DIL-{CLIENT}-{PROJECT}-{SEQ}{REV}`) numbering and A/B/C... revisions (`rootId`, `revisionNo`, `POST /dilapidation-reports/:id/revise`)

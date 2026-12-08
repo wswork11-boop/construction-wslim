@@ -259,6 +259,7 @@ export class ExpensesService {
 
     const fallbackCompany = await this.companyService.getCompany(user);
     const resolvedCompanyId = dto.companyId ?? projectCompanyId ?? fallbackCompany.id;
+    const resolvedCompany = await this.companyService.getCompanyById(resolvedCompanyId);
 
     if (dto.receiptFileId) {
       const file = await this.prisma.file.findUnique({ where: { id: dto.receiptFileId } });
@@ -277,8 +278,13 @@ export class ExpensesService {
     const expenseYear = new Date(`${dto.expenseDate}T00:00:00.000Z`).getUTCFullYear();
 
     return this.prisma.$transaction(async (tx: any) => {
-      const rawSeq = await this.sequenceService.next('EXP', tx, expenseYear);
-      const number = formatExpenseNumber(rawSeq);
+      const rawSeq = await this.sequenceService.next(
+        'EXP',
+        tx,
+        expenseYear,
+        resolvedCompany.code,
+      );
+      const number = formatExpenseNumber(rawSeq, resolvedCompany.code);
       const id = uuidv7();
 
       await tx.expense.create({

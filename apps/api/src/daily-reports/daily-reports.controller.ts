@@ -166,6 +166,12 @@ export class DailyReportsController {
     return this.dailyReportsService.finalizeDilapidationReport(user, id);
   }
 
+  @Post('dilapidation-reports/:id/revise')
+  @HttpCode(HttpStatus.CREATED)
+  async reviseDilapidationReport(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.dailyReportsService.reviseDilapidationReport(user, id);
+  }
+
   @Get('dilapidation-reports/:id/pdf')
   async getDilapidationReportPdf(
     @CurrentUser() user: AuthUser,
