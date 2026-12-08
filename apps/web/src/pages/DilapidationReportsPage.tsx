@@ -44,6 +44,8 @@ export const DilapidationReportsPage: React.FC = () => {
   const [activeCompanyId, setActiveCompanyId] = useState(activeProjectStore.getCompanyId());
   const [reports, setReports] = useState<any[]>([]);
   const [selectedReport, setSelectedReport] = useState<any>(null);
+  const [generatedMessage, setGeneratedMessage] = useState<string | null>(null);
+  const [generatingNumber, setGeneratingNumber] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Create / Edit Form
@@ -178,6 +180,29 @@ export const DilapidationReportsPage: React.FC = () => {
     }
   };
 
+  const handleQuickGenerate = async () => {
+    if (!selectedProjectId) {
+      setError('Please select a project first.');
+      return;
+    }
+    setGeneratingNumber(true);
+    setError(null);
+    setGeneratedMessage(null);
+    try {
+      const created = await apiFetch(`/projects/${selectedProjectId}/dilapidation-reports`, {
+        method: 'POST',
+        body: JSON.stringify({ items: [] }),
+      });
+      await loadReports(selectedProjectId);
+      setSelectedReport(created);
+      setGeneratedMessage(`Generated Report Number: ${created.number}`);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setGeneratingNumber(false);
+    }
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedProjectId) {
@@ -186,21 +211,24 @@ export const DilapidationReportsPage: React.FC = () => {
     }
     setSaving(true);
     setError(null);
+    setGeneratedMessage(null);
     try {
       const payload = {
         surveyDate,
-        title,
+        title: title.trim() || null,
         propertyAddress: propertyAddress.trim() || null,
         ownerName: ownerName.trim() || null,
         ownerContact: ownerContact.trim() || null,
         summary: summary.trim() || null,
-        items: items.map((it) => ({
-          location: it.location,
-          element: it.element.trim() || null,
-          condition: it.condition,
-          description: it.description,
-          photoFileId: it.photoFileId || null,
-        })),
+        items: items
+          .filter((it) => it.location.trim() && it.description.trim())
+          .map((it) => ({
+            location: it.location,
+            element: it.element.trim() || null,
+            condition: it.condition,
+            description: it.description,
+            photoFileId: it.photoFileId || null,
+          })),
       };
 
       const saved = editingId
@@ -260,14 +288,26 @@ export const DilapidationReportsPage: React.FC = () => {
         </select>
         <button
           className="btn pri"
+          onClick={handleQuickGenerate}
+          disabled={!selectedProjectId || generatingNumber}
+        >
+          {generatingNumber ? 'Generating...' : '+ Generate Report Number'}
+        </button>
+        <button
+          className="btn"
           onClick={() => (showForm ? setShowForm(false) : openNewForm())}
           disabled={!selectedProjectId && !showForm}
         >
-          {showForm ? 'Close form' : '+ New Dilapidation Report'}
+          {showForm ? 'Close form' : '+ Full Survey Form'}
         </button>
       </div>
 
       {error && <div className="error-banner">{error}</div>}
+      {generatedMessage && (
+        <div className="card" style={{ background: 'var(--ok-soft)', color: 'var(--ok)', fontWeight: 600 }}>
+          {generatedMessage}
+        </div>
+      )}
 
       {showForm && (
         <div className="card">
@@ -284,10 +324,9 @@ export const DilapidationReportsPage: React.FC = () => {
                 />
               </div>
               <div style={{ gridColumn: '2 / span 2' }}>
-                <label>Report Title</label>
+                <label>Report Title (Optional)</label>
                 <input
-                  required
-                  placeholder="e.g. Pre-Construction Dilapidation Survey - Lot 12 & Adjacent Unit"
+                  placeholder="e.g. Pre-Construction Dilapidation Survey - Lot 12 (leave blank to auto-name)"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                 />
@@ -370,7 +409,6 @@ export const DilapidationReportsPage: React.FC = () => {
                     <div>
                       <label>Area / Location #{idx + 1}</label>
                       <input
-                        required
                         placeholder="e.g. Master Bedroom - East Wall"
                         value={it.location}
                         onChange={(e) => {
@@ -436,7 +474,6 @@ export const DilapidationReportsPage: React.FC = () => {
                     <div style={{ flex: 1 }}>
                       <label>Observation / Defect Description</label>
                       <input
-                        required
                         placeholder="e.g. Diagonal hairline crack approx. 350mm long above window lintel"
                         value={it.description}
                         onChange={(e) => {

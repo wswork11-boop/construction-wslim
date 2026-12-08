@@ -3,7 +3,7 @@
     {
       "id": "01a20c95-5eb5-7278-878c-80ab0b8cac51",
       "email": "owner@example.com",
-      "passwordHash": "$argon2id$v=19$m=19456,t=2,p=1$8+VUvxdnnnDBvx2kN97s0Q$Xqansh7JiptORyHiBJCbTVX+w0T6PWmrejCiEjYeWcQ",
+      "passwordHash": "$argon2id$v=19$m=19456,t=2,p=1$bSyxvX+H8HdYJMbjy5gmAg$+YvtXM7xuTLJS+YYIt9i8Q+95KdemU0DAOynGBttG7c",
       "name": "Owner",
       "phone": null,
       "role": "OWNER",
@@ -11,7 +11,7 @@
       "companyName": null,
       "isActive": true,
       "createdAt": "2026-11-24T08:04:05.429Z",
-      "updatedAt": "2026-12-08T07:38:40.046Z"
+      "updatedAt": "2026-12-08T08:06:38.517Z"
     },
     {
       "id": "01a20c96-3edb-710c-a3ce-cbd160dfef5d",
@@ -64,7 +64,7 @@
       "isDefault": false,
       "isActive": true,
       "createdAt": "2026-11-24T08:04:05.431Z",
-      "updatedAt": "2026-12-08T07:38:40.048Z"
+      "updatedAt": "2026-12-08T08:06:38.519Z"
     },
     {
       "id": "01a20c96-3eb0-701b-b1bb-f9436934183b",
@@ -141,7 +141,7 @@
       "isDefault": true,
       "isActive": true,
       "createdAt": "2026-11-24T08:04:05.436Z",
-      "updatedAt": "2026-12-08T07:38:40.049Z"
+      "updatedAt": "2026-12-08T08:06:38.525Z"
     },
     {
       "id": "01a20c95-5ec2-77d9-8110-65089375736a",
@@ -150,7 +150,7 @@
       "isDefault": false,
       "isActive": true,
       "createdAt": "2026-11-24T08:04:05.442Z",
-      "updatedAt": "2026-12-08T07:38:40.049Z"
+      "updatedAt": "2026-12-08T08:06:38.530Z"
     }
   ],
   "documentSequence": [
@@ -206,6 +206,21 @@
       "isActive": true,
       "createdAt": "2026-12-08T07:38:40.058Z",
       "updatedAt": "2026-12-08T07:38:40.058Z"
+    },
+    {
+      "id": "01a254b0-bccb-77ba-8214-351f6c5592c6",
+      "code": "QNC1",
+      "name": "Quick Num Client 1796717198538",
+      "registrationNo": null,
+      "tin": null,
+      "sstNo": null,
+      "address": null,
+      "contactName": null,
+      "phone": null,
+      "email": null,
+      "isActive": true,
+      "createdAt": "2026-12-08T08:06:38.539Z",
+      "updatedAt": "2026-12-08T08:06:38.539Z"
     }
   ],
   "project": [
@@ -228,6 +243,26 @@
       "defectsLiabilityMonths": 12,
       "createdAt": "2026-12-08T07:38:40.065Z",
       "updatedAt": "2026-12-08T07:38:40.065Z"
+    },
+    {
+      "id": "01a254b0-bcd4-7201-8776-114f2e1c42f1",
+      "code": "P26-QN-547",
+      "name": "Quick Number Project",
+      "clientId": "01a254b0-bccb-77ba-8214-351f6c5592c6",
+      "companyId": "01a20c95-5eb7-71dd-91ba-c9754ff09eb7",
+      "contractQuotationId": null,
+      "contractQuoteRef": null,
+      "poNumber": null,
+      "siteAddress": null,
+      "status": "ACTIVE",
+      "startDate": null,
+      "endDate": null,
+      "contractSum": "0",
+      "retentionPercent": "10",
+      "retentionCapPercent": "5",
+      "defectsLiabilityMonths": 12,
+      "createdAt": "2026-12-08T08:06:38.548Z",
+      "updatedAt": "2026-12-08T08:06:38.548Z"
     }
   ],
   "projectMember": [],
@@ -874,6 +909,132 @@
         "updatedAt": "2026-12-08T07:38:40.081Z"
       },
       "at": "2026-12-08T07:38:40.091Z"
+    },
+    {
+      "id": "01a254b0-bccd-75d3-b60f-001da8ecc301",
+      "userId": "00000000-0000-7000-8000-000000000001",
+      "entity": "Client",
+      "entityId": "01a254b0-bccb-77ba-8214-351f6c5592c6",
+      "action": "CREATE",
+      "before": null,
+      "after": {
+        "id": "01a254b0-bccb-77ba-8214-351f6c5592c6",
+        "code": "QNC1",
+        "name": "Quick Num Client 1796717198538",
+        "registrationNo": null,
+        "tin": null,
+        "sstNo": null,
+        "address": null,
+        "contactName": null,
+        "phone": null,
+        "email": null,
+        "isActive": true,
+        "createdAt": "2026-12-08T08:06:38.539Z",
+        "updatedAt": "2026-12-08T08:06:38.539Z"
+      },
+      "at": "2026-12-08T08:06:38.541Z"
+    },
+    {
+      "id": "01a254b0-bcd8-7205-92f8-ee8caaea2495",
+      "userId": "00000000-0000-7000-8000-000000000001",
+      "entity": "Project",
+      "entityId": "01a254b0-bcd4-7201-8776-114f2e1c42f1",
+      "action": "CREATE",
+      "before": null,
+      "after": {
+        "id": "01a254b0-bcd4-7201-8776-114f2e1c42f1",
+        "code": "P26-QN-547",
+        "name": "Quick Number Project",
+        "clientId": "01a254b0-bccb-77ba-8214-351f6c5592c6",
+        "companyId": "01a20c95-5eb7-71dd-91ba-c9754ff09eb7",
+        "company": {
+          "id": "01a20c95-5eb7-71dd-91ba-c9754ff09eb7",
+          "code": null,
+          "name": "Contoh Bina Sdn Bhd"
+        },
+        "client": {
+          "id": "01a254b0-bccb-77ba-8214-351f6c5592c6",
+          "code": "QNC1",
+          "name": "Quick Num Client 1796717198538"
+        },
+        "contractQuotationId": null,
+        "contractQuoteRef": null,
+        "poNumber": null,
+        "siteAddress": null,
+        "status": "ACTIVE",
+        "startDate": null,
+        "endDate": null,
+        "retentionPercent": "10.00",
+        "retentionCapPercent": "5.00",
+        "defectsLiabilityMonths": 12,
+        "createdAt": "2026-12-08T08:06:38.548Z",
+        "updatedAt": "2026-12-08T08:06:38.548Z",
+        "contractSum": "0.00",
+        "members": []
+      },
+      "at": "2026-12-08T08:06:38.552Z"
+    },
+    {
+      "id": "01a254b0-bce4-76d3-8cf7-3d29389a74fc",
+      "userId": "00000000-0000-7000-8000-000000000001",
+      "entity": "DilapidationReport",
+      "entityId": "01a254b0-bcdd-7768-abf0-e4f8fc775b4c",
+      "action": "CREATE",
+      "before": null,
+      "after": {
+        "id": "01a254b0-bcdd-7768-abf0-e4f8fc775b4c",
+        "number": "DIL-P26QN547-001",
+        "projectId": "01a254b0-bcd4-7201-8776-114f2e1c42f1",
+        "project": {
+          "id": "01a254b0-bcd4-7201-8776-114f2e1c42f1",
+          "code": "P26-QN-547",
+          "name": "Quick Number Project",
+          "companyId": "01a20c95-5eb7-71dd-91ba-c9754ff09eb7"
+        },
+        "surveyDate": "2026-12-08",
+        "title": "Dilapidation Report DIL-P26QN547-001",
+        "propertyAddress": null,
+        "ownerName": null,
+        "ownerContact": null,
+        "summary": null,
+        "status": "DRAFT",
+        "surveyorId": "00000000-0000-7000-8000-000000000001",
+        "items": [],
+        "createdAt": "2026-12-08T08:06:38.557Z",
+        "updatedAt": "2026-12-08T08:06:38.557Z"
+      },
+      "at": "2026-12-08T08:06:38.564Z"
+    },
+    {
+      "id": "01a254b0-bced-764b-ae39-997683b419a7",
+      "userId": "00000000-0000-7000-8000-000000000001",
+      "entity": "DilapidationReport",
+      "entityId": "01a254b0-bce8-7208-95ee-5173ac891c46",
+      "action": "CREATE",
+      "before": null,
+      "after": {
+        "id": "01a254b0-bce8-7208-95ee-5173ac891c46",
+        "number": "DIL-P26QN547-002",
+        "projectId": "01a254b0-bcd4-7201-8776-114f2e1c42f1",
+        "project": {
+          "id": "01a254b0-bcd4-7201-8776-114f2e1c42f1",
+          "code": "P26-QN-547",
+          "name": "Quick Number Project",
+          "companyId": "01a20c95-5eb7-71dd-91ba-c9754ff09eb7"
+        },
+        "surveyDate": "2026-12-08",
+        "title": "Dilapidation Report DIL-P26QN547-002",
+        "propertyAddress": null,
+        "ownerName": null,
+        "ownerContact": null,
+        "summary": null,
+        "status": "DRAFT",
+        "surveyorId": "00000000-0000-7000-8000-000000000001",
+        "items": [],
+        "createdAt": "2026-12-08T08:06:38.568Z",
+        "updatedAt": "2026-12-08T08:06:38.568Z"
+      },
+      "at": "2026-12-08T08:06:38.573Z"
     }
   ],
   "quotation": [
@@ -1073,6 +1234,36 @@
       "surveyorId": "00000000-0000-7000-8000-000000000001",
       "createdAt": "2026-12-08T07:38:40.081Z",
       "updatedAt": "2026-12-08T07:38:40.095Z"
+    },
+    {
+      "id": "01a254b0-bcdd-7768-abf0-e4f8fc775b4c",
+      "number": "DIL-P26QN547-001",
+      "projectId": "01a254b0-bcd4-7201-8776-114f2e1c42f1",
+      "surveyDate": "2026-12-08T00:00:00.000Z",
+      "title": "Dilapidation Report DIL-P26QN547-001",
+      "propertyAddress": null,
+      "ownerName": null,
+      "ownerContact": null,
+      "summary": null,
+      "status": "DRAFT",
+      "surveyorId": "00000000-0000-7000-8000-000000000001",
+      "createdAt": "2026-12-08T08:06:38.557Z",
+      "updatedAt": "2026-12-08T08:06:38.557Z"
+    },
+    {
+      "id": "01a254b0-bce8-7208-95ee-5173ac891c46",
+      "number": "DIL-P26QN547-002",
+      "projectId": "01a254b0-bcd4-7201-8776-114f2e1c42f1",
+      "surveyDate": "2026-12-08T00:00:00.000Z",
+      "title": "Dilapidation Report DIL-P26QN547-002",
+      "propertyAddress": null,
+      "ownerName": null,
+      "ownerContact": null,
+      "summary": null,
+      "status": "DRAFT",
+      "surveyorId": "00000000-0000-7000-8000-000000000001",
+      "createdAt": "2026-12-08T08:06:38.568Z",
+      "updatedAt": "2026-12-08T08:06:38.568Z"
     }
   ],
   "dilapidationItem": [

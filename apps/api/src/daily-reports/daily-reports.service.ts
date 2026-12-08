@@ -759,7 +759,8 @@ export class DailyReportsService {
     }
     await this.projectAccessService.assertMember(user, projectId);
 
-    for (const item of dto.items) {
+    const items = dto.items || [];
+    for (const item of items) {
       if (item.photoFileId) {
         await this.filesService.verifyAndMarkReady(item.photoFileId);
       }
@@ -779,7 +780,7 @@ export class DailyReportsService {
           number,
           projectId,
           surveyDate,
-          title: dto.title.trim(),
+          title: dto.title?.trim() || `Dilapidation Report ${number}`,
           propertyAddress: dto.propertyAddress?.trim() || null,
           ownerName: dto.ownerName?.trim() || null,
           ownerContact: dto.ownerContact?.trim() || null,
@@ -789,8 +790,8 @@ export class DailyReportsService {
         },
       });
 
-      for (let i = 0; i < dto.items.length; i++) {
-        const it = dto.items[i];
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
         await tx.dilapidationItem.create({
           data: {
             id: uuidv7(),
@@ -837,7 +838,8 @@ export class DailyReportsService {
       );
     }
 
-    for (const item of dto.items) {
+    const items = dto.items || [];
+    for (const item of items) {
       if (item.photoFileId) {
         await this.filesService.verifyAndMarkReady(item.photoFileId);
       }
@@ -851,7 +853,7 @@ export class DailyReportsService {
           ...(dto.surveyDate
             ? { surveyDate: new Date(`${dto.surveyDate}T00:00:00.000Z`) }
             : {}),
-          title: dto.title.trim(),
+          title: dto.title?.trim() || existing.title,
           propertyAddress: dto.propertyAddress?.trim() || null,
           ownerName: dto.ownerName?.trim() || null,
           ownerContact: dto.ownerContact?.trim() || null,
@@ -859,8 +861,8 @@ export class DailyReportsService {
         },
       });
 
-      for (let i = 0; i < dto.items.length; i++) {
-        const it = dto.items[i];
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
         await tx.dilapidationItem.create({
           data: {
             id: uuidv7(),

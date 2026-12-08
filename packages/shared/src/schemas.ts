@@ -669,12 +669,12 @@ export type DilapidationItemInput = z.infer<typeof DilapidationItemInputSchema>;
 
 export const DilapidationReportInputSchema = z.object({
   surveyDate: DateStringSchema.optional(),
-  title: z.string().min(1).max(300),
+  title: z.string().max(300).nullable().optional(),
   propertyAddress: z.string().max(500).nullable().optional(),
   ownerName: z.string().max(200).nullable().optional(),
   ownerContact: z.string().max(100).nullable().optional(),
   summary: z.string().max(4000).nullable().optional(),
-  items: z.array(DilapidationItemInputSchema).min(1).max(200),
+  items: z.array(DilapidationItemInputSchema).max(200).optional().default([]),
 });
 export type DilapidationReportInput = z.infer<typeof DilapidationReportInputSchema>;
 
