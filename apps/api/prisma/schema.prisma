@@ -111,6 +111,18 @@ enum ExpenseStatus {
   VOID
 }
 
+enum DilapidationCondition {
+  GOOD
+  MINOR_DEFECT
+  MODERATE_DEFECT
+  SEVERE_DEFECT
+}
+
+enum DilapidationStatus {
+  DRAFT
+  FINAL
+}
+
 // ---------------------------------------------------------------------------
 // Spec 01 - Foundation
 // ---------------------------------------------------------------------------
@@ -143,9 +155,10 @@ model User {
   paymentsCreated          Payment[]
   dailyReportsSubmitted    DailyReport[]      @relation("DailyReportSubmittedBy")
   dailyReportsReviewed     DailyReport[]      @relation("DailyReportReviewedBy")
-  progressReportsCreated   ProgressReport[]
-  inspectionReportsCreated InspectionReport[]
-  expensesCreated          Expense[]
+  progressReportsCreated     ProgressReport[]
+  inspectionReportsCreated   InspectionReport[]
+  dilapidationReportsCreated DilapidationReport[]
+  expensesCreated            Expense[]
 }
 
 model RefreshToken {
@@ -293,9 +306,10 @@ model Project {
   variationOrders   VariationOrder[]
   invoices          Invoice[]
   dailyReports      DailyReport[]
-  progressReports   ProgressReport[]
-  inspectionReports InspectionReport[]
-  expenses          Expense[]
+  progressReports     ProgressReport[]
+  inspectionReports   InspectionReport[]
+  dilapidationReports DilapidationReport[]
+  expenses            Expense[]
 
   @@index([clientId])
   @@index([status])
@@ -331,8 +345,9 @@ model File {
   quotationPdfs     Quotation[]
   invoicePdfs       Invoice[]
   creditNotePdfs    CreditNote[]
-  dailyReportPhotos DailyReportPhoto[]
-  expenseReceipts   Expense[]
+  dailyReportPhotos   DailyReportPhoto[]
+  dilapidationPhotos  DilapidationItem[]
+  expenseReceipts     Expense[]
 
   @@index([uploadedById])
 }
@@ -938,5 +953,53 @@ model Expense {
   @@index([category])
   @@index([createdById])
 }
+
+// ---------------------------------------------------------------------------
+// Spec 09 - Dilapidation Reports
+// ---------------------------------------------------------------------------
+
+model DilapidationReport {
+  id              String             @id @default(uuid(7)) @db.Uuid
+  number          String             @unique
+  projectId       String             @db.Uuid
+  surveyDate      DateTime           @db.Date
+  title           String
+  propertyAddress String?
+  ownerName       String?
+  ownerContact    String?
+  summary         String?
+  status          DilapidationStatus @default(DRAFT)
+  surveyorId      String             @db.Uuid
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  project  Project            @relation(fields: [projectId], references: [id])
+  surveyor User               @relation(fields: [surveyorId], references: [id])
+  items    DilapidationItem[]
+
+  @@index([projectId, surveyDate])
+  @@index([status])
+  @@index([surveyorId])
+}
+
+model DilapidationItem {
+  id                   String                @id @default(uuid(7)) @db.Uuid
+  dilapidationReportId String                @db.Uuid
+  sortOrder            Int                   @default(0)
+  location             String
+  element              String?
+  condition            DilapidationCondition @default(MINOR_DEFECT)
+  description          String
+  photoFileId          String?               @db.Uuid
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+
+  report    DilapidationReport @relation(fields: [dilapidationReportId], references: [id], onDelete: Cascade)
+  photoFile File?              @relation(fields: [photoFileId], references: [id])
+
+  @@index([dilapidationReportId, sortOrder])
+  @@index([photoFileId])
+}
+
 
 

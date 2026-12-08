@@ -14,6 +14,8 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
   DailyReportInputSchema,
   DailyReportListQuerySchema,
+  DilapidationReportInputSchema,
+  DilapidationReportListQuerySchema,
   InspectionReportCreateSchema,
   ProgressReportCreateSchema,
   Role,
@@ -114,5 +116,68 @@ export class DailyReportsController {
   ) {
     const dto = parseWithZod(InspectionReportCreateSchema, body);
     return this.dailyReportsService.createInspectionReport(user, projectId, dto);
+  }
+
+  @Get('dilapidation-reports')
+  async listDilapidationReports(@CurrentUser() user: AuthUser, @Query() query: unknown) {
+    const parsed = parseWithZod(DilapidationReportListQuerySchema, query);
+    return this.dailyReportsService.listDilapidationReports(user, parsed);
+  }
+
+  @Get('projects/:id/dilapidation-reports')
+  async listProjectDilapidationReports(
+    @CurrentUser() user: AuthUser,
+    @Param('id') projectId: string,
+    @Query() query: unknown,
+  ) {
+    const parsed = parseWithZod(DilapidationReportListQuerySchema, query);
+    return this.dailyReportsService.listDilapidationReports(user, { ...parsed, projectId });
+  }
+
+  @Post('projects/:id/dilapidation-reports')
+  async createDilapidationReport(
+    @CurrentUser() user: AuthUser,
+    @Param('id') projectId: string,
+    @Body() body: unknown,
+  ) {
+    const dto = parseWithZod(DilapidationReportInputSchema, body);
+    return this.dailyReportsService.createDilapidationReport(user, projectId, dto);
+  }
+
+  @Get('dilapidation-reports/:id')
+  async getDilapidationReport(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.dailyReportsService.getDilapidationReportById(user, id);
+  }
+
+  @Put('dilapidation-reports/:id')
+  async updateDilapidationReport(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    const dto = parseWithZod(DilapidationReportInputSchema, body);
+    return this.dailyReportsService.updateDilapidationReport(user, id, dto);
+  }
+
+  @Post('dilapidation-reports/:id/finalize')
+  @Roles(Role.OWNER, Role.OFFICE, Role.PROJECT_MANAGER)
+  @HttpCode(HttpStatus.OK)
+  async finalizeDilapidationReport(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.dailyReportsService.finalizeDilapidationReport(user, id);
+  }
+
+  @Get('dilapidation-reports/:id/pdf')
+  async getDilapidationReportPdf(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Res() res: any,
+  ) {
+    const pdfBuffer = await this.dailyReportsService.generateDilapidationReportPdf(user, id);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename="dilapidation-report-${id}.pdf"`,
+    );
+    res.status(HttpStatus.OK).send(pdfBuffer);
   }
 }

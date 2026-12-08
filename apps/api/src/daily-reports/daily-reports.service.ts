@@ -3,7 +3,10 @@ import { v7 as uuidv7 } from 'uuid';
 import {
   DailyReportInput,
   DailyReportStatus,
+  DilapidationReportInput,
+  DilapidationStatus,
   formatDailyReportNumber,
+  formatDilapidationReportNumber,
   formatInspectionReportNumber,
   formatPercent,
   formatProgressReportNumber,
@@ -632,5 +635,277 @@ export class DailyReportsService {
       },
     });
     return this.serializeInspectionReport(created);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Dilapidation Reports (DIL-P26014-001) — Spec 09
+  // ---------------------------------------------------------------------------
+
+  serializeDilapidationReport(dr: any) {
+    return {
+      id: dr.id,
+      number: dr.number,
+      projectId: dr.projectId,
+      ...(dr.project
+        ? {
+            project: {
+              id: dr.project.id,
+              code: dr.project.code,
+              name: dr.project.name,
+              companyId: dr.project.companyId ?? null,
+            },
+          }
+        : {}),
+      surveyDate: formatDateOnly(dr.surveyDate),
+      title: dr.title,
+      propertyAddress: dr.propertyAddress ?? null,
+      ownerName: dr.ownerName ?? null,
+      ownerContact: dr.ownerContact ?? null,
+      summary: dr.summary ?? null,
+      status: dr.status,
+      surveyorId: dr.surveyorId,
+      ...(dr.surveyor
+        ? {
+            surveyor: {
+              id: dr.surveyor.id,
+              name: dr.surveyor.name,
+              role: dr.surveyor.role,
+            },
+          }
+        : {}),
+      items: (dr.items || []).map((it: any) => ({
+        id: it.id,
+        sortOrder: it.sortOrder,
+        location: it.location,
+        element: it.element ?? null,
+        condition: it.condition,
+        description: it.description,
+        photoFileId: it.photoFileId ?? null,
+      })),
+      createdAt: dr.createdAt instanceof Date ? dr.createdAt.toISOString() : dr.createdAt,
+      updatedAt: dr.updatedAt instanceof Date ? dr.updatedAt.toISOString() : dr.updatedAt,
+    };
+  }
+
+  async listDilapidationReports(
+    user: AuthUser,
+    query: PaginationQuery & { projectId?: string; companyId?: string; status?: DilapidationStatus },
+  ) {
+    if (query.projectId) {
+      await this.projectAccessService.assertMember(user, query.projectId);
+    }
+    const allowedProjectIds = await this.projectAccessService.getAccessibleProjectIds(user);
+    const accessibleCompanyIds = await this.projectAccessService.getAccessibleCompanyIds(user);
+
+    const all = await this.prisma.dilapidationReport.findMany({
+      include: { project: true, surveyor: true, items: true },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const filtered = all.filter((dr: any) => {
+      if (allowedProjectIds !== null && !allowedProjectIds.includes(dr.projectId)) {
+        return false;
+      }
+      const pCompId = dr.project?.companyId ?? null;
+      if (accessibleCompanyIds !== null && accessibleCompanyIds.length > 0) {
+        if (!pCompId || !accessibleCompanyIds.includes(pCompId)) return false;
+      }
+      if (query.companyId && pCompId !== query.companyId) return false;
+      if (query.projectId && dr.projectId !== query.projectId) return false;
+      if (query.status && dr.status !== query.status) return false;
+      if (query.q) {
+        const needle = query.q.toLowerCase();
+        const hay = [dr.number, dr.title, dr.propertyAddress, dr.ownerName]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(needle)) return false;
+      }
+      return true;
+    });
+
+    const total = filtered.length;
+    const skip = (query.page - 1) * query.pageSize;
+    const paged = filtered.slice(skip, skip + query.pageSize);
+    return {
+      items: paged.map((dr: any) => this.serializeDilapidationReport(dr)),
+      total,
+      page: query.page,
+      pageSize: query.pageSize,
+    };
+  }
+
+  async getDilapidationReportById(user: AuthUser, id: string, tx?: any) {
+    const db = tx || this.prisma;
+    const dr = await db.dilapidationReport.findUnique({
+      where: { id },
+      include: { project: true, surveyor: true, items: true },
+    });
+    if (!dr) {
+      throw AppException.notFound('NOT_FOUND', 'Dilapidation report not found');
+    }
+    await this.projectAccessService.assertMember(user, dr.projectId);
+    return this.serializeDilapidationReport(dr);
+  }
+
+  async createDilapidationReport(
+    user: AuthUser,
+    projectId: string,
+    dto: DilapidationReportInput,
+  ) {
+    const project = await this.prisma.project.findUnique({ where: { id: projectId } });
+    if (!project) {
+      throw AppException.notFound('NOT_FOUND', 'Project not found');
+    }
+    await this.projectAccessService.assertMember(user, projectId);
+
+    for (const item of dto.items) {
+      if (item.photoFileId) {
+        await this.filesService.verifyAndMarkReady(item.photoFileId);
+      }
+    }
+
+    const existingCount = await this.prisma.dilapidationReport.count({ where: { projectId } });
+    const number = formatDilapidationReportNumber(project.code, existingCount + 1);
+    const surveyDate = dto.surveyDate
+      ? new Date(`${dto.surveyDate}T00:00:00.000Z`)
+      : new Date(`${getKlTodayDateStr()}T00:00:00.000Z`);
+
+    return this.prisma.$transaction(async (tx: any) => {
+      const id = uuidv7();
+      await tx.dilapidationReport.create({
+        data: {
+          id,
+          number,
+          projectId,
+          surveyDate,
+          title: dto.title.trim(),
+          propertyAddress: dto.propertyAddress?.trim() || null,
+          ownerName: dto.ownerName?.trim() || null,
+          ownerContact: dto.ownerContact?.trim() || null,
+          summary: dto.summary?.trim() || null,
+          status: DilapidationStatus.DRAFT,
+          surveyorId: user.id,
+        },
+      });
+
+      for (let i = 0; i < dto.items.length; i++) {
+        const it = dto.items[i];
+        await tx.dilapidationItem.create({
+          data: {
+            id: uuidv7(),
+            dilapidationReportId: id,
+            sortOrder: i,
+            location: it.location.trim(),
+            element: it.element?.trim() || null,
+            condition: it.condition,
+            description: it.description.trim(),
+            photoFileId: it.photoFileId ?? null,
+          },
+        });
+      }
+
+      const full = await this.getDilapidationReportById(user, id, tx);
+      await this.auditService.log(
+        {
+          userId: user.id,
+          entity: 'DilapidationReport',
+          entityId: id,
+          action: 'CREATE',
+          after: full,
+        },
+        tx,
+      );
+      return full;
+    });
+  }
+
+  async updateDilapidationReport(
+    user: AuthUser,
+    id: string,
+    dto: DilapidationReportInput,
+  ) {
+    const existing = await this.prisma.dilapidationReport.findUnique({ where: { id } });
+    if (!existing) {
+      throw AppException.notFound('NOT_FOUND', 'Dilapidation report not found');
+    }
+    await this.projectAccessService.assertMember(user, existing.projectId);
+    if (existing.status === DilapidationStatus.FINAL) {
+      throw AppException.conflict(
+        'DILAPIDATION_REPORT_LOCKED',
+        'A finalized dilapidation report cannot be edited',
+      );
+    }
+
+    for (const item of dto.items) {
+      if (item.photoFileId) {
+        await this.filesService.verifyAndMarkReady(item.photoFileId);
+      }
+    }
+
+    return this.prisma.$transaction(async (tx: any) => {
+      await tx.dilapidationItem.deleteMany({ where: { dilapidationReportId: id } });
+      await tx.dilapidationReport.update({
+        where: { id },
+        data: {
+          ...(dto.surveyDate
+            ? { surveyDate: new Date(`${dto.surveyDate}T00:00:00.000Z`) }
+            : {}),
+          title: dto.title.trim(),
+          propertyAddress: dto.propertyAddress?.trim() || null,
+          ownerName: dto.ownerName?.trim() || null,
+          ownerContact: dto.ownerContact?.trim() || null,
+          summary: dto.summary?.trim() || null,
+        },
+      });
+
+      for (let i = 0; i < dto.items.length; i++) {
+        const it = dto.items[i];
+        await tx.dilapidationItem.create({
+          data: {
+            id: uuidv7(),
+            dilapidationReportId: id,
+            sortOrder: i,
+            location: it.location.trim(),
+            element: it.element?.trim() || null,
+            condition: it.condition,
+            description: it.description.trim(),
+            photoFileId: it.photoFileId ?? null,
+          },
+        });
+      }
+
+      return this.getDilapidationReportById(user, id, tx);
+    });
+  }
+
+  async finalizeDilapidationReport(user: AuthUser, id: string) {
+    const existing = await this.prisma.dilapidationReport.findUnique({ where: { id } });
+    if (!existing) {
+      throw AppException.notFound('NOT_FOUND', 'Dilapidation report not found');
+    }
+    await this.projectAccessService.assertMember(user, existing.projectId);
+    if (existing.status === DilapidationStatus.FINAL) {
+      return this.getDilapidationReportById(user, id);
+    }
+
+    await this.prisma.dilapidationReport.update({
+      where: { id },
+      data: { status: DilapidationStatus.FINAL },
+    });
+    return this.getDilapidationReportById(user, id);
+  }
+
+  async generateDilapidationReportPdf(user: AuthUser, id: string) {
+    const report = await this.getDilapidationReportById(user, id);
+    const project = await this.prisma.project.findUnique({ where: { id: report.projectId } });
+    const company = await this.companyService.getCompanyById(project?.companyId);
+
+    const html = this.pdfService.renderDilapidationReportHtml({
+      company,
+      project,
+      report,
+    });
+    return this.pdfService.renderHtmlToPdf(`Dilapidation Report ${report.number}`, html);
   }
 }

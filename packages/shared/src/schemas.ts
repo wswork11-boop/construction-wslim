@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import {
   DailyReportStatusSchema,
+  DilapidationConditionSchema,
+  DilapidationStatusSchema,
   ExpenseCategorySchema,
   ExpenseStatusSchema,
   InvoiceStatusSchema,
@@ -649,6 +651,37 @@ export const ExpenseListQuerySchema = PaginationQuerySchema.extend({
   status: ExpenseStatusSchema.optional(),
   from: DateStringSchema.optional(),
   to: DateStringSchema.optional(),
+});
+
+// ---------------------------------------------------------------------------
+// Dilapidation Reports (Spec 09)
+// ---------------------------------------------------------------------------
+
+export const DilapidationItemInputSchema = z.object({
+  id: z.string().uuid().optional(),
+  location: z.string().min(1).max(200),
+  element: z.string().max(150).nullable().optional(),
+  condition: DilapidationConditionSchema.default('MINOR_DEFECT'),
+  description: z.string().min(1).max(2000),
+  photoFileId: z.string().uuid().nullable().optional(),
+});
+export type DilapidationItemInput = z.infer<typeof DilapidationItemInputSchema>;
+
+export const DilapidationReportInputSchema = z.object({
+  surveyDate: DateStringSchema.optional(),
+  title: z.string().min(1).max(300),
+  propertyAddress: z.string().max(500).nullable().optional(),
+  ownerName: z.string().max(200).nullable().optional(),
+  ownerContact: z.string().max(100).nullable().optional(),
+  summary: z.string().max(4000).nullable().optional(),
+  items: z.array(DilapidationItemInputSchema).min(1).max(200),
+});
+export type DilapidationReportInput = z.infer<typeof DilapidationReportInputSchema>;
+
+export const DilapidationReportListQuerySchema = PaginationQuerySchema.extend({
+  projectId: z.string().uuid().optional(),
+  companyId: z.string().uuid().optional(),
+  status: DilapidationStatusSchema.optional(),
 });
 
 export { QuantitySchema };

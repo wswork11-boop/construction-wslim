@@ -262,6 +262,9 @@ export const Layout: React.FC = () => {
         <NavLink to="/daily-reports" className={({ isActive }) => (isActive ? 'on' : '')}>
           Daily reports
         </NavLink>
+        <NavLink to="/dilapidation-reports" className={({ isActive }) => (isActive ? 'on' : '')}>
+          Dilapidation reports
+        </NavLink>
         {user?.role !== Role.SITE_STAFF && (
           <NavLink to="/reports" className={({ isActive }) => (isActive ? 'on' : '')}>
             Reports

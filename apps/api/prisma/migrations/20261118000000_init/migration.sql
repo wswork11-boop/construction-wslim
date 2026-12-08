@@ -1068,6 +1068,56 @@ ALTER TABLE "Invoice" ADD CONSTRAINT "Invoice_companyId_fkey" FOREIGN KEY ("comp
 ALTER TABLE "Expense" ADD COLUMN IF NOT EXISTS "companyId" UUID;
 ALTER TABLE "Expense" ADD CONSTRAINT "Expense_companyId_fkey" FOREIGN KEY ("companyId") REFERENCES "Company"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
+-- Spec 09 - Dilapidation Reports
+CREATE TYPE "DilapidationCondition" AS ENUM ('GOOD', 'MINOR_DEFECT', 'MODERATE_DEFECT', 'SEVERE_DEFECT');
+CREATE TYPE "DilapidationStatus" AS ENUM ('DRAFT', 'FINAL');
+
+CREATE TABLE IF NOT EXISTS "DilapidationReport" (
+    "id" UUID NOT NULL,
+    "number" TEXT NOT NULL,
+    "projectId" UUID NOT NULL,
+    "surveyDate" DATE NOT NULL,
+    "title" TEXT NOT NULL,
+    "propertyAddress" TEXT,
+    "ownerName" TEXT,
+    "ownerContact" TEXT,
+    "summary" TEXT,
+    "status" "DilapidationStatus" NOT NULL DEFAULT 'DRAFT',
+    "surveyorId" UUID NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "DilapidationReport_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE IF NOT EXISTS "DilapidationItem" (
+    "id" UUID NOT NULL,
+    "dilapidationReportId" UUID NOT NULL,
+    "sortOrder" INTEGER NOT NULL DEFAULT 0,
+    "location" TEXT NOT NULL,
+    "element" TEXT,
+    "condition" "DilapidationCondition" NOT NULL DEFAULT 'MINOR_DEFECT',
+    "description" TEXT NOT NULL,
+    "photoFileId" UUID,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "DilapidationItem_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "DilapidationReport_number_key" ON "DilapidationReport"("number");
+CREATE INDEX IF NOT EXISTS "DilapidationReport_projectId_surveyDate_idx" ON "DilapidationReport"("projectId", "surveyDate");
+CREATE INDEX IF NOT EXISTS "DilapidationReport_status_idx" ON "DilapidationReport"("status");
+CREATE INDEX IF NOT EXISTS "DilapidationReport_surveyorId_idx" ON "DilapidationReport"("surveyorId");
+CREATE INDEX IF NOT EXISTS "DilapidationItem_dilapidationReportId_sortOrder_idx" ON "DilapidationItem"("dilapidationReportId", "sortOrder");
+CREATE INDEX IF NOT EXISTS "DilapidationItem_photoFileId_idx" ON "DilapidationItem"("photoFileId");
+
+ALTER TABLE "DilapidationReport" ADD CONSTRAINT "DilapidationReport_projectId_fkey" FOREIGN KEY ("projectId") REFERENCES "Project"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "DilapidationReport" ADD CONSTRAINT "DilapidationReport_surveyorId_fkey" FOREIGN KEY ("surveyorId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "DilapidationItem" ADD CONSTRAINT "DilapidationItem_dilapidationReportId_fkey" FOREIGN KEY ("dilapidationReportId") REFERENCES "DilapidationReport"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "DilapidationItem" ADD CONSTRAINT "DilapidationItem_photoFileId_fkey" FOREIGN KEY ("photoFileId") REFERENCES "File"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+
 
 
 

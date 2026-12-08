@@ -138,6 +138,8 @@ export class InMemoryDatabase {
   progressReports: any[] = [];
   progressReportLines: any[] = [];
   inspectionReports: any[] = [];
+  dilapidationReports: any[] = [];
+  dilapidationItems: any[] = [];
   expenses: any[] = [];
 
   private lockPromise: Promise<void> = Promise.resolve();
@@ -219,6 +221,8 @@ export class InMemoryDatabase {
     this.progressReports = [];
     this.progressReportLines = [];
     this.inspectionReports = [];
+    this.dilapidationReports = [];
+    this.dilapidationItems = [];
     this.expenses = [];
   }
 
@@ -442,6 +446,25 @@ export class InMemoryDatabase {
       }
       if (include.inspector) {
         copy.inspector = this.users.find((u) => u.id === row.inspectorId) || null;
+      }
+    } else if (tableName === 'dilapidationReport') {
+      if (include.project) {
+        copy.project = this.projects.find((p) => p.id === row.projectId) || null;
+      }
+      if (include.surveyor) {
+        copy.surveyor = this.users.find((u) => u.id === row.surveyorId) || null;
+      }
+      if (include.items) {
+        const items = sortRows(
+          this.dilapidationItems.filter((i) => i.dilapidationReportId === row.id),
+          { sortOrder: 'asc' },
+        );
+        copy.items = items.map((i) => ({
+          ...i,
+          photoFile: i.photoFileId
+            ? this.files.find((f) => f.id === i.photoFileId) || null
+            : null,
+        }));
       }
     } else if (tableName === 'expense') {
       if (include.company) {
@@ -1233,6 +1256,48 @@ export class InMemoryDatabase {
           findings: d.findings ?? null,
           status: d.status ?? 'PASSED',
           inspectorId: d.inspectorId,
+          createdAt: d.createdAt ?? now(),
+          updatedAt: d.updatedAt ?? now(),
+        }),
+      ),
+      dilapidationReport: this.createModelDelegate(
+        'dilapidationReport',
+        () => db.dilapidationReports,
+        (r) => (db.dilapidationReports = r),
+        (d) => ({
+          id: d.id ?? uuidv7(),
+          number: d.number,
+          projectId: d.projectId,
+          surveyDate: toDate(d.surveyDate),
+          title: d.title,
+          propertyAddress: d.propertyAddress ?? null,
+          ownerName: d.ownerName ?? null,
+          ownerContact: d.ownerContact ?? null,
+          summary: d.summary ?? null,
+          status: d.status ?? 'DRAFT',
+          surveyorId: d.surveyorId,
+          createdAt: d.createdAt ?? now(),
+          updatedAt: d.updatedAt ?? now(),
+        }),
+        (dr) => {
+          db.dilapidationItems = db.dilapidationItems.filter(
+            (i) => i.dilapidationReportId !== dr.id,
+          );
+        },
+      ),
+      dilapidationItem: this.createModelDelegate(
+        'dilapidationItem',
+        () => db.dilapidationItems,
+        (r) => (db.dilapidationItems = r),
+        (d) => ({
+          id: d.id ?? uuidv7(),
+          dilapidationReportId: d.dilapidationReportId,
+          sortOrder: Number(d.sortOrder ?? 0),
+          location: d.location,
+          element: d.element ?? null,
+          condition: d.condition ?? 'MINOR_DEFECT',
+          description: d.description,
+          photoFileId: d.photoFileId ?? null,
           createdAt: d.createdAt ?? now(),
           updatedAt: d.updatedAt ?? now(),
         }),

@@ -142,3 +142,25 @@ export const ExpenseStatus = {
 export type ExpenseStatus = (typeof ExpenseStatus)[keyof typeof ExpenseStatus];
 export const ExpenseStatusSchema = z.enum(['UNPAID', 'PAID', 'REIMBURSED', 'VOID']);
 
+export const DilapidationCondition = {
+  GOOD: 'GOOD',
+  MINOR_DEFECT: 'MINOR_DEFECT',
+  MODERATE_DEFECT: 'MODERATE_DEFECT',
+  SEVERE_DEFECT: 'SEVERE_DEFECT',
+} as const;
+export type DilapidationCondition =
+  (typeof DilapidationCondition)[keyof typeof DilapidationCondition];
+export const DilapidationConditionSchema = z.enum([
+  'GOOD',
+  'MINOR_DEFECT',
+  'MODERATE_DEFECT',
+  'SEVERE_DEFECT',
+]);
+
+export const DilapidationStatus = {
+  DRAFT: 'DRAFT',
+  FINAL: 'FINAL',
+} as const;
+export type DilapidationStatus = (typeof DilapidationStatus)[keyof typeof DilapidationStatus];
+export const DilapidationStatusSchema = z.enum(['DRAFT', 'FINAL']);
+

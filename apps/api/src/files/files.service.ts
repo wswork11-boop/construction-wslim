@@ -13,6 +13,10 @@ const PURPOSE_RULES: Record<string, { allowedMime: string[]; maxSize: number }> 
     allowedMime: ['image/jpeg', 'image/png', 'image/webp'],
     maxSize: 10 * 1024 * 1024, // 10 MB
   },
+  DILAPIDATION_PHOTO: {
+    allowedMime: ['image/jpeg', 'image/png', 'image/webp'],
+    maxSize: 10 * 1024 * 1024, // 10 MB
+  },
   COMPANY_LOGO: {
     allowedMime: ['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml'],
     maxSize: 5 * 1024 * 1024, // 5 MB

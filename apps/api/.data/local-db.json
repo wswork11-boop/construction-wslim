@@ -3,7 +3,7 @@
     {
       "id": "01a20c95-5eb5-7278-878c-80ab0b8cac51",
       "email": "owner@example.com",
-      "passwordHash": "$argon2id$v=19$m=19456,t=2,p=1$I4puHcSwL3Z8Y4dbA24fyA$C7ia/YCmfFcHcW8D1K73Z8FSb/Vj7Mew36HCXmuTZvw",
+      "passwordHash": "$argon2id$v=19$m=19456,t=2,p=1$8+VUvxdnnnDBvx2kN97s0Q$Xqansh7JiptORyHiBJCbTVX+w0T6PWmrejCiEjYeWcQ",
       "name": "Owner",
       "phone": null,
       "role": "OWNER",
@@ -11,7 +11,7 @@
       "companyName": null,
       "isActive": true,
       "createdAt": "2026-11-24T08:04:05.429Z",
-      "updatedAt": "2026-11-24T15:55:42.173Z"
+      "updatedAt": "2026-12-08T07:38:40.046Z"
     },
     {
       "id": "01a20c96-3edb-710c-a3ce-cbd160dfef5d",
@@ -64,7 +64,7 @@
       "isDefault": false,
       "isActive": true,
       "createdAt": "2026-11-24T08:04:05.431Z",
-      "updatedAt": "2026-11-24T15:55:42.176Z"
+      "updatedAt": "2026-12-08T07:38:40.048Z"
     },
     {
       "id": "01a20c96-3eb0-701b-b1bb-f9436934183b",
@@ -141,7 +141,7 @@
       "isDefault": true,
       "isActive": true,
       "createdAt": "2026-11-24T08:04:05.436Z",
-      "updatedAt": "2026-11-24T15:55:42.182Z"
+      "updatedAt": "2026-12-08T07:38:40.049Z"
     },
     {
       "id": "01a20c95-5ec2-77d9-8110-65089375736a",
@@ -150,7 +150,7 @@
       "isDefault": false,
       "isActive": true,
       "createdAt": "2026-11-24T08:04:05.442Z",
-      "updatedAt": "2026-11-24T15:55:42.188Z"
+      "updatedAt": "2026-12-08T07:38:40.049Z"
     }
   ],
   "documentSequence": [
@@ -191,9 +191,45 @@
       "isActive": true,
       "createdAt": "2026-11-24T15:55:42.206Z",
       "updatedAt": "2026-11-24T15:55:42.206Z"
+    },
+    {
+      "id": "01a25497-203a-713d-bfdc-aee6ef429109",
+      "code": "DC1",
+      "name": "Dilap Client 1796715520058",
+      "registrationNo": null,
+      "tin": null,
+      "sstNo": null,
+      "address": null,
+      "contactName": null,
+      "phone": null,
+      "email": null,
+      "isActive": true,
+      "createdAt": "2026-12-08T07:38:40.058Z",
+      "updatedAt": "2026-12-08T07:38:40.058Z"
     }
   ],
-  "project": [],
+  "project": [
+    {
+      "id": "01a25497-2041-729c-8199-f04e8b168bf9",
+      "code": "P26-DIL-64",
+      "name": "Dilapidation Survey Lot 12",
+      "clientId": "01a25497-203a-713d-bfdc-aee6ef429109",
+      "companyId": "01a20c95-5eb7-71dd-91ba-c9754ff09eb7",
+      "contractQuotationId": null,
+      "contractQuoteRef": null,
+      "poNumber": null,
+      "siteAddress": null,
+      "status": "ACTIVE",
+      "startDate": null,
+      "endDate": null,
+      "contractSum": "0",
+      "retentionPercent": "10",
+      "retentionCapPercent": "5",
+      "defectsLiabilityMonths": 12,
+      "createdAt": "2026-12-08T07:38:40.065Z",
+      "updatedAt": "2026-12-08T07:38:40.065Z"
+    }
+  ],
   "projectMember": [],
   "file": [
     {
@@ -219,6 +255,18 @@
       "uploadedById": "00000000-0000-7000-8000-000000000001",
       "createdAt": "2026-11-24T15:55:42.305Z",
       "updatedAt": "2026-11-24T15:55:42.305Z"
+    },
+    {
+      "id": "01a25497-204c-7585-ae9a-a94a6debba53",
+      "bucketKey": "daily_report_photo/01a25497-204c-7585-ae9a-a94a6debba53/wall-crack.png",
+      "fileName": "wall-crack.png",
+      "mimeType": "image/png",
+      "size": 70,
+      "purpose": "DAILY_REPORT_PHOTO",
+      "status": "READY",
+      "uploadedById": "00000000-0000-7000-8000-000000000001",
+      "createdAt": "2026-12-08T07:38:40.076Z",
+      "updatedAt": "2026-12-08T07:38:40.076Z"
     }
   ],
   "auditLog": [
@@ -721,6 +769,111 @@
         "updatedAt": "2026-11-24T15:55:42.329Z"
       },
       "at": "2026-11-24T15:55:42.335Z"
+    },
+    {
+      "id": "01a25497-203c-73ac-92f6-33b15e6f3b5f",
+      "userId": "00000000-0000-7000-8000-000000000001",
+      "entity": "Client",
+      "entityId": "01a25497-203a-713d-bfdc-aee6ef429109",
+      "action": "CREATE",
+      "before": null,
+      "after": {
+        "id": "01a25497-203a-713d-bfdc-aee6ef429109",
+        "code": "DC1",
+        "name": "Dilap Client 1796715520058",
+        "registrationNo": null,
+        "tin": null,
+        "sstNo": null,
+        "address": null,
+        "contactName": null,
+        "phone": null,
+        "email": null,
+        "isActive": true,
+        "createdAt": "2026-12-08T07:38:40.058Z",
+        "updatedAt": "2026-12-08T07:38:40.058Z"
+      },
+      "at": "2026-12-08T07:38:40.060Z"
+    },
+    {
+      "id": "01a25497-2047-7409-8bed-394868b79860",
+      "userId": "00000000-0000-7000-8000-000000000001",
+      "entity": "Project",
+      "entityId": "01a25497-2041-729c-8199-f04e8b168bf9",
+      "action": "CREATE",
+      "before": null,
+      "after": {
+        "id": "01a25497-2041-729c-8199-f04e8b168bf9",
+        "code": "P26-DIL-64",
+        "name": "Dilapidation Survey Lot 12",
+        "clientId": "01a25497-203a-713d-bfdc-aee6ef429109",
+        "companyId": "01a20c95-5eb7-71dd-91ba-c9754ff09eb7",
+        "company": {
+          "id": "01a20c95-5eb7-71dd-91ba-c9754ff09eb7",
+          "code": null,
+          "name": "Contoh Bina Sdn Bhd"
+        },
+        "client": {
+          "id": "01a25497-203a-713d-bfdc-aee6ef429109",
+          "code": "DC1",
+          "name": "Dilap Client 1796715520058"
+        },
+        "contractQuotationId": null,
+        "contractQuoteRef": null,
+        "poNumber": null,
+        "siteAddress": null,
+        "status": "ACTIVE",
+        "startDate": null,
+        "endDate": null,
+        "retentionPercent": "10.00",
+        "retentionCapPercent": "5.00",
+        "defectsLiabilityMonths": 12,
+        "createdAt": "2026-12-08T07:38:40.065Z",
+        "updatedAt": "2026-12-08T07:38:40.065Z",
+        "contractSum": "0.00",
+        "members": []
+      },
+      "at": "2026-12-08T07:38:40.071Z"
+    },
+    {
+      "id": "01a25497-205b-737c-91b0-21acd721d7a5",
+      "userId": "00000000-0000-7000-8000-000000000001",
+      "entity": "DilapidationReport",
+      "entityId": "01a25497-2051-7178-b33c-bafe6d30e1d1",
+      "action": "CREATE",
+      "before": null,
+      "after": {
+        "id": "01a25497-2051-7178-b33c-bafe6d30e1d1",
+        "number": "DIL-P26DIL64-001",
+        "projectId": "01a25497-2041-729c-8199-f04e8b168bf9",
+        "project": {
+          "id": "01a25497-2041-729c-8199-f04e8b168bf9",
+          "code": "P26-DIL-64",
+          "name": "Dilapidation Survey Lot 12",
+          "companyId": "01a20c95-5eb7-71dd-91ba-c9754ff09eb7"
+        },
+        "surveyDate": "2026-12-08",
+        "title": "Pre-Construction Dilapidation Survey - Lot 12",
+        "propertyAddress": "No. 12, Jalan Industri",
+        "ownerName": "Encik Ahmad",
+        "ownerContact": "012-3456789",
+        "summary": "Minor existing cracks observed on north wall",
+        "status": "DRAFT",
+        "surveyorId": "00000000-0000-7000-8000-000000000001",
+        "items": [
+          {
+            "id": "01a25497-2056-746b-836f-b7959b815632",
+            "sortOrder": 0,
+            "location": "Living Room - North Wall",
+            "element": "Brickwall",
+            "condition": "MINOR_DEFECT",
+            "description": "Hairline crack 350mm long",
+            "photoFileId": "01a25497-204c-7585-ae9a-a94a6debba53"
+          }
+        ],
+        "createdAt": "2026-12-08T07:38:40.081Z",
+        "updatedAt": "2026-12-08T07:38:40.081Z"
+      },
+      "at": "2026-12-08T07:38:40.091Z"
     }
   ],
   "quotation": [
@@ -905,6 +1058,37 @@
   "progressReport": [],
   "progressReportLine": [],
   "inspectionReport": [],
+  "dilapidationReport": [
+    {
+      "id": "01a25497-2051-7178-b33c-bafe6d30e1d1",
+      "number": "DIL-P26DIL64-001",
+      "projectId": "01a25497-2041-729c-8199-f04e8b168bf9",
+      "surveyDate": "2026-12-08T00:00:00.000Z",
+      "title": "Pre-Construction Dilapidation Survey - Lot 12",
+      "propertyAddress": "No. 12, Jalan Industri",
+      "ownerName": "Encik Ahmad",
+      "ownerContact": "012-3456789",
+      "summary": "Minor existing cracks observed on north wall",
+      "status": "FINAL",
+      "surveyorId": "00000000-0000-7000-8000-000000000001",
+      "createdAt": "2026-12-08T07:38:40.081Z",
+      "updatedAt": "2026-12-08T07:38:40.095Z"
+    }
+  ],
+  "dilapidationItem": [
+    {
+      "id": "01a25497-2056-746b-836f-b7959b815632",
+      "dilapidationReportId": "01a25497-2051-7178-b33c-bafe6d30e1d1",
+      "sortOrder": 0,
+      "location": "Living Room - North Wall",
+      "element": "Brickwall",
+      "condition": "MINOR_DEFECT",
+      "description": "Hairline crack 350mm long",
+      "photoFileId": "01a25497-204c-7585-ae9a-a94a6debba53",
+      "createdAt": "2026-12-08T07:38:40.086Z",
+      "updatedAt": "2026-12-08T07:38:40.086Z"
+    }
+  ],
   "expense": [
     {
       "id": "01a20e45-2579-7618-b0fb-d65b6eb42109",

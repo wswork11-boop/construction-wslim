@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Role } from '@construction/shared';
 import { apiDownload, apiFetch } from '../lib/api';
 import { authStore } from '../lib/auth';
+import { activeProjectStore } from '../lib/active-project';
 
 export const ProjectDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -17,6 +18,7 @@ export const ProjectDetailPage: React.FC = () => {
   const [variationOrders, setVariationOrders] = useState<any[]>([]);
   const [progressReports, setProgressReports] = useState<any[]>([]);
   const [inspectionReports, setInspectionReports] = useState<any[]>([]);
+  const [dilapidationReports, setDilapidationReports] = useState<any[]>([]);
   const [projectInvoices, setProjectInvoices] = useState<any[]>([]);
   const [projectExpenses, setProjectExpenses] = useState<any[]>([]);
   const [allUsers, setAllUsers] = useState<any[]>([]);
@@ -73,6 +75,9 @@ export const ProjectDetailPage: React.FC = () => {
           apiFetch(`/projects/${id}/inspection-reports`)
             .then((r) => setInspectionReports(r.items || []))
             .catch(() => setInspectionReports([])),
+          apiFetch(`/projects/${id}/dilapidation-reports`)
+            .then((r) => setDilapidationReports(r.items || []))
+            .catch(() => setDilapidationReports([])),
           apiFetch(`/invoices?projectId=${id}&pageSize=100`)
             .then((r) => setProjectInvoices(r.items || []))
             .catch(() => setProjectInvoices([])),
@@ -805,6 +810,74 @@ export const ProjectDetailPage: React.FC = () => {
                     </td>
                   </tr>
                 ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="card" style={{ gridColumn: '1 / -1' }}>
+            <div className="top">
+              <h2 style={{ margin: 0 }}>Dilapidation Reports (DIL)</h2>
+              <span className="sp" />
+              <button
+                className="btn sm pri"
+                onClick={() => {
+                  activeProjectStore.setProjectId(project.id);
+                  navigate('/dilapidation-reports');
+                }}
+              >
+                Open Dilapidation Surveys &rarr;
+              </button>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>DIL Number</th>
+                  <th>Survey Date</th>
+                  <th>Title</th>
+                  <th>Property / Owner</th>
+                  <th>Items</th>
+                  <th>Status</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {dilapidationReports.map((dr) => (
+                  <tr key={dr.id}>
+                    <td>
+                      <b>{dr.number}</b>
+                    </td>
+                    <td>{dr.surveyDate}</td>
+                    <td>{dr.title}</td>
+                    <td>
+                      {dr.propertyAddress || '-'}
+                      {dr.ownerName ? ` (${dr.ownerName})` : ''}
+                    </td>
+                    <td>{dr.items?.length || 0}</td>
+                    <td>
+                      <span className={`pill ${dr.status === 'FINAL' ? 'ok' : 'warn'}`}>
+                        {dr.status}
+                      </span>
+                    </td>
+                    <td className="right">
+                      <button
+                        type="button"
+                        className="btn sm"
+                        onClick={() =>
+                          apiDownload(`/dilapidation-reports/${dr.id}/pdf`, `${dr.number}.pdf`)
+                        }
+                      >
+                        PDF
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {dilapidationReports.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="muted">
+                      No dilapidation reports recorded for this project yet.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>

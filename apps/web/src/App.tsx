@@ -11,6 +11,7 @@ import { CompanySettingsPage } from './pages/CompanySettingsPage';
 import { QuotationsPage } from './pages/QuotationsPage';
 import { QuotationEditorPage } from './pages/QuotationEditorPage';
 import { DailyReportsPage } from './pages/DailyReportsPage';
+import { DilapidationReportsPage } from './pages/DilapidationReportsPage';
 import { InvoicesPage } from './pages/InvoicesPage';
 import { InvoiceEditorPage } from './pages/InvoiceEditorPage';
 import { PaymentsPage } from './pages/PaymentsPage';
@@ -53,6 +54,7 @@ export const App: React.FC = () => {
           <Route path="/payments" element={<PaymentsPage />} />
           <Route path="/expenses" element={<ExpensesPage />} />
           <Route path="/daily-reports" element={<DailyReportsPage />} />
+          <Route path="/dilapidation-reports" element={<DilapidationReportsPage />} />
           <Route path="/clients" element={<ClientsPage />} />
           <Route path="/users" element={<UsersPage />} />
           <Route path="/settings" element={<CompanySettingsPage />} />

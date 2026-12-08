@@ -84,6 +84,12 @@ export function formatInspectionReportNumber(projectCode: string, seqNo: number)
   return `IR-${projToken}-${String(seqNo).padStart(3, '0')}`;
 }
 
+export function formatDilapidationReportNumber(projectCode: string, seqNo: number): string {
+  // e.g. P26-014 + 1 -> DIL-P26014-001
+  const projToken = cleanProjectCodeToken(projectCode);
+  return `DIL-${projToken}-${String(seqNo).padStart(3, '0')}`;
+}
+
 export function formatVariationOrderNumbers(
   projectCode: string,
   contractQuoteRef: string | null | undefined,

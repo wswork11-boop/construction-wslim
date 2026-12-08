@@ -385,6 +385,71 @@ export class PdfService {
 </html>`;
   }
 
+  renderDilapidationReportHtml(data: {
+    company: any;
+    project: any;
+    report: any;
+  }): string {
+    const { company, project, report } = data;
+    const itemRows = (report.items || [])
+      .map(
+        (it: any, idx: number) => `
+      <tr>
+        <td>${idx + 1}</td>
+        <td><b>${escapeHtml(it.location)}</b>${it.element ? `<br><small>${escapeHtml(it.element)}</small>` : ''}</td>
+        <td>${escapeHtml(String(it.condition || '').replace(/_/g, ' '))}</td>
+        <td>${escapeHtml(it.description)}</td>
+        <td>${it.photoFileId ? 'Photo attached' : '-'}</td>
+      </tr>`,
+      )
+      .join('');
+
+    return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dilapidation Report ${escapeHtml(report.number)}</title>
+</head>
+<body>
+<div class="page">
+  <div class="head">
+    <div class="co">
+      <b>${escapeHtml(company?.name || '')}</b><br>
+      Reg. No. ${escapeHtml(company?.registrationNo || '-')} &middot; TIN ${escapeHtml(company?.tin || '-')}<br>
+      ${escapeHtml(company?.address || '')}
+    </div>
+    <div class="title">
+      <h1>DILAPIDATION SURVEY REPORT</h1>
+      <div><b>${escapeHtml(report.number)}</b> (${escapeHtml(report.status)})</div>
+    </div>
+  </div>
+  <div class="meta">
+    <div>
+      <h3>Project &amp; Property</h3>
+      <b>${escapeHtml(project?.code || '')} ${escapeHtml(project?.name || '')}</b><br>
+      Property: ${escapeHtml(report.propertyAddress || project?.siteAddress || '-')}<br>
+      Owner / Occupant: ${escapeHtml(report.ownerName || '-')} ${report.ownerContact ? `(${escapeHtml(report.ownerContact)})` : ''}
+    </div>
+    <table>
+      <tr><td>Survey Date</td><td>${escapeHtml(report.surveyDate)}</td></tr>
+      <tr><td>Surveyor</td><td>${escapeHtml(report.surveyor?.name || '-')}</td></tr>
+    </table>
+  </div>
+  <p><b>Title:</b> ${escapeHtml(report.title)}</p>
+  ${report.summary ? `<p><b>Summary:</b> ${escapeHtml(report.summary)}</p>` : ''}
+  <table class="items">
+    <tr><th>No.</th><th>Location / Element</th><th>Condition</th><th>Description / Observations</th><th>Photo</th></tr>
+    ${itemRows}
+  </table>
+  <div class="sign">
+    <div>Surveyed by (${escapeHtml(company?.name || '')})<br><br><br>Name:<br>Date:</div>
+    <div>Acknowledged by (Property Owner / Representative)<br><br><br>Name / IC:<br>Date:</div>
+  </div>
+</div>
+</body>
+</html>`;
+  }
+
   async renderHtmlToPdf(title: string, html: string): Promise<Buffer> {
     return buildMinimalPdfBuffer(title, html);
   }
