@@ -125,9 +125,77 @@ enum DilapidationStatus {
 
 enum PurchaseOrderStatus {
   DRAFT
+  PENDING_APPROVAL
   ISSUED
   FULFILLED
   CANCELLED
+}
+
+enum VendorType {
+  SUPPLIER
+  SUBCONTRACTOR
+}
+
+enum MilestoneStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  DELAYED
+  COMPLETED
+}
+
+enum EotStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+enum SnagPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum SnagStatus {
+  OPEN
+  IN_PROGRESS
+  RECTIFIED
+  CLOSED
+}
+
+enum DrawingDiscipline {
+  ARCHITECTURAL
+  STRUCTURAL
+  CIVIL
+  MEP
+  LANDSCAPE
+  OTHER
+}
+
+enum DrawingStatus {
+  FOR_CONSTRUCTION
+  FOR_INFO
+  SUPERSEDED
+}
+
+enum RfiStatus {
+  OPEN
+  ANSWERED
+  CLOSED
+}
+
+enum SiteInstructionType {
+  AI
+  CVI
+  EI
+  CLIENT
+}
+
+enum SiteInstructionStatus {
+  OPEN
+  ACTIONED
+  CLOSED
 }
 
 // ---------------------------------------------------------------------------
@@ -166,7 +234,15 @@ model User {
   inspectionReportsCreated   InspectionReport[]
   dilapidationReportsCreated DilapidationReport[]
   expensesCreated            Expense[]
-  purchaseOrdersCreated      PurchaseOrder[]
+  purchaseOrdersCreated      PurchaseOrder[]      @relation("PoCreatedBy")
+  purchaseOrdersApproved     PurchaseOrder[]      @relation("PoApprovedBy")
+  eotsCreated                ProjectEot[]
+  snagsReported              ProjectSnag[]        @relation("SnagReportedBy")
+  snagsAssigned              ProjectSnag[]        @relation("SnagAssignedTo")
+  snagsClosed                ProjectSnag[]        @relation("SnagClosedBy")
+  drawingsUploaded           ProjectDrawing[]
+  rfisCreated                ProjectRfi[]
+  siteInstructionsCreated    SiteInstruction[]
 }
 
 model RefreshToken {
@@ -212,6 +288,7 @@ model Company {
   defaultPaymentTermDays     Int      @default(30)
   defaultRetentionPercent    Decimal  @default(10) @db.Decimal(5, 2)
   defaultRetentionCapPercent Decimal  @default(5) @db.Decimal(5, 2)
+  poApprovalThreshold        Decimal? @db.Decimal(14, 2)
   isDefault                  Boolean  @default(false)
   isActive                   Boolean  @default(true)
   createdAt                  DateTime @default(now())
@@ -321,6 +398,13 @@ model Project {
   dilapidationReports DilapidationReport[]
   expenses            Expense[]
   purchaseOrders      PurchaseOrder[]
+  budgetLines         ProjectBudgetLine[]
+  milestones          ProjectMilestone[]
+  eots                ProjectEot[]
+  snags               ProjectSnag[]
+  drawings            ProjectDrawing[]
+  rfis                ProjectRfi[]
+  siteInstructions    SiteInstruction[]
 
   @@index([clientId])
   @@index([status])
@@ -357,6 +441,11 @@ model File {
   invoicePdfs       Invoice[]
   creditNotePdfs    CreditNote[]
   dailyReportPhotos   DailyReportPhoto[]
+  snagBeforePhotos    ProjectSnag[]        @relation("SnagBeforePhoto")
+  snagAfterPhotos     ProjectSnag[]        @relation("SnagAfterPhoto")
+  drawingFiles        ProjectDrawing[]
+  rfiAttachments      ProjectRfi[]
+  siAttachments       SiteInstruction[]
   dilapidationPhotos  DilapidationItem[]
   expenseReceipts     Expense[]
 
@@ -527,8 +616,9 @@ model VariationOrder {
   project   Project @relation(fields: [projectId], references: [id])
   createdBy User    @relation(fields: [createdById], references: [id])
 
-  items         VariationOrderItem[]
-  contractItems ContractItem[]
+  items            VariationOrderItem[]
+  contractItems    ContractItem[]
+  siteInstructions SiteInstruction[]
 
   @@index([projectId, status])
   @@index([createdById])
@@ -934,6 +1024,7 @@ model Expense {
   category         ExpenseCategory
   status           ExpenseStatus   @default(UNPAID)
   expenseDate      DateTime        @db.Date
+  vendorId         String?         @db.Uuid
   vendorName       String
   billReference    String?
   description      String
@@ -953,9 +1044,10 @@ model Expense {
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 
-  company     Company? @relation(fields: [companyId], references: [id])
-  project     Project? @relation(fields: [projectId], references: [id])
-  taxRate     TaxRate? @relation(fields: [taxRateId], references: [id])
+  company        Company?        @relation(fields: [companyId], references: [id])
+  project        Project?        @relation(fields: [projectId], references: [id])
+  vendor         Vendor?         @relation(fields: [vendorId], references: [id])
+  taxRate        TaxRate?        @relation(fields: [taxRateId], references: [id])
   receiptFile    File?           @relation(fields: [receiptFileId], references: [id])
   createdBy      User            @relation(fields: [createdById], references: [id])
   purchaseOrders PurchaseOrder[]
@@ -1028,6 +1120,7 @@ model PurchaseOrder {
   status               PurchaseOrderStatus @default(DRAFT)
   orderDate            DateTime            @db.Date
   expectedDeliveryDate DateTime?           @db.Date
+  vendorId             String?             @db.Uuid
   vendorName           String
   vendorContact        String?
   vendorAddress        String?
@@ -1039,16 +1132,21 @@ model PurchaseOrder {
   total                Decimal             @default(0) @db.Decimal(14, 2)
   notes                String?
   expenseId            String?             @db.Uuid
+  approvedById         String?             @db.Uuid
+  approvedAt           DateTime?
+  rejectionReason      String?
   createdById          String              @db.Uuid
   createdAt            DateTime            @default(now())
   updatedAt            DateTime            @updatedAt
 
-  company   Company?            @relation(fields: [companyId], references: [id])
-  project   Project?            @relation(fields: [projectId], references: [id])
-  taxRate   TaxRate?            @relation(fields: [taxRateId], references: [id])
-  expense   Expense?            @relation(fields: [expenseId], references: [id])
-  createdBy User                @relation(fields: [createdById], references: [id])
-  items     PurchaseOrderItem[]
+  company    Company?            @relation(fields: [companyId], references: [id])
+  project    Project?            @relation(fields: [projectId], references: [id])
+  vendor     Vendor?             @relation(fields: [vendorId], references: [id])
+  taxRate    TaxRate?            @relation(fields: [taxRateId], references: [id])
+  expense    Expense?            @relation(fields: [expenseId], references: [id])
+  createdBy  User                @relation("PoCreatedBy", fields: [createdById], references: [id])
+  approvedBy User?               @relation("PoApprovedBy", fields: [approvedById], references: [id])
+  items      PurchaseOrderItem[]
 
   @@index([companyId, orderDate])
   @@index([projectId, orderDate])
@@ -1071,6 +1169,208 @@ model PurchaseOrderItem {
   purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
 
   @@index([purchaseOrderId, sortOrder])
+}
+
+// ---------------------------------------------------------------------------
+// Spec 11 - Vendors, Subcontractors & Project Cost Control
+// ---------------------------------------------------------------------------
+
+model Vendor {
+  id                     String     @id @default(uuid(7)) @db.Uuid
+  code                   String?
+  name                   String
+  type                   VendorType @default(SUPPLIER)
+  registrationNo         String?
+  tin                    String?
+  sstNo                  String?
+  contactPerson          String?
+  phone                  String?
+  email                  String?
+  address                String?
+  bankDetails            String?
+  defaultPaymentTermDays Int        @default(30)
+  isActive               Boolean    @default(true)
+  createdAt              DateTime   @default(now())
+  updatedAt              DateTime   @updatedAt
+
+  purchaseOrders PurchaseOrder[]
+  expenses       Expense[]
+
+  @@index([type, isActive])
+  @@index([name])
+}
+
+model ProjectBudgetLine {
+  id           String          @id @default(uuid(7)) @db.Uuid
+  projectId    String          @db.Uuid
+  category     ExpenseCategory
+  budgetAmount Decimal         @default(0) @db.Decimal(14, 2)
+  notes        String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, category])
+  @@index([projectId])
+}
+
+// ---------------------------------------------------------------------------
+// Spec 12 - Work Programme (Milestones & EOT) & Defect / Snag Tracker
+// ---------------------------------------------------------------------------
+
+model ProjectMilestone {
+  id              String          @id @default(uuid(7)) @db.Uuid
+  projectId       String          @db.Uuid
+  sortOrder       Int             @default(0)
+  name            String
+  plannedStart    DateTime        @db.Date
+  plannedEnd      DateTime        @db.Date
+  actualStart     DateTime?       @db.Date
+  actualEnd       DateTime?       @db.Date
+  weightPercent   Decimal         @default(0) @db.Decimal(5, 2)
+  progressPercent Decimal         @default(0) @db.Decimal(5, 2)
+  status          MilestoneStatus @default(NOT_STARTED)
+  notes           String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, sortOrder])
+}
+
+model ProjectEot {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  number        String    @unique
+  projectId     String    @db.Uuid
+  title         String
+  reason        String
+  requestedDays Int
+  approvedDays  Int       @default(0)
+  status        EotStatus @default(DRAFT)
+  submittedDate DateTime? @db.Date
+  approvedDate  DateTime? @db.Date
+  createdById   String    @db.Uuid
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy User    @relation(fields: [createdById], references: [id])
+
+  @@index([projectId, status])
+}
+
+model ProjectSnag {
+  id                    String       @id @default(uuid(7)) @db.Uuid
+  number                String       @unique
+  projectId             String       @db.Uuid
+  title                 String
+  description           String?
+  location              String
+  trade                 String?
+  priority              SnagPriority @default(MEDIUM)
+  status                SnagStatus   @default(OPEN)
+  assignedToUserId      String?      @db.Uuid
+  assignedSubcontractor String?
+  dueDate               DateTime?    @db.Date
+  beforePhotoFileId     String?      @db.Uuid
+  afterPhotoFileId      String?      @db.Uuid
+  rectificationNotes    String?
+  reportedById          String       @db.Uuid
+  closedById            String?      @db.Uuid
+  closedAt              DateTime?
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+
+  project     Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assignedTo  User?   @relation("SnagAssignedTo", fields: [assignedToUserId], references: [id])
+  reportedBy  User    @relation("SnagReportedBy", fields: [reportedById], references: [id])
+  closedBy    User?   @relation("SnagClosedBy", fields: [closedById], references: [id])
+  beforePhoto File?   @relation("SnagBeforePhoto", fields: [beforePhotoFileId], references: [id])
+  afterPhoto  File?   @relation("SnagAfterPhoto", fields: [afterPhotoFileId], references: [id])
+
+  @@index([projectId, status])
+  @@index([priority])
+}
+
+// ---------------------------------------------------------------------------
+// Spec 13 - Document Control (Drawings, RFIs & Site Instructions)
+// ---------------------------------------------------------------------------
+
+model ProjectDrawing {
+  id            String            @id @default(uuid(7)) @db.Uuid
+  projectId     String            @db.Uuid
+  rootId        String?           @db.Uuid
+  drawingNumber String
+  title         String
+  discipline    DrawingDiscipline @default(ARCHITECTURAL)
+  revisionNo    Int               @default(0)
+  revisionLabel String            @default("Rev 0")
+  status        DrawingStatus     @default(FOR_CONSTRUCTION)
+  issueDate     DateTime          @db.Date
+  fileId        String            @db.Uuid
+  notes         String?
+  uploadedById  String            @db.Uuid
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  project    Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  file       File    @relation(fields: [fileId], references: [id])
+  uploadedBy User    @relation(fields: [uploadedById], references: [id])
+
+  @@index([projectId, discipline, status])
+  @@index([rootId])
+}
+
+model ProjectRfi {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  number           String    @unique
+  projectId        String    @db.Uuid
+  subject          String
+  question         String
+  raisedTo         String
+  status           RfiStatus @default(OPEN)
+  dueDate          DateTime? @db.Date
+  response         String?
+  respondedAt      DateTime?
+  attachmentFileId String?   @db.Uuid
+  createdById      String    @db.Uuid
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  project        Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  attachmentFile File?   @relation(fields: [attachmentFileId], references: [id])
+  createdBy      User    @relation(fields: [createdById], references: [id])
+
+  @@index([projectId, status])
+}
+
+model SiteInstruction {
+  id               String                @id @default(uuid(7)) @db.Uuid
+  number           String                @unique
+  projectId        String                @db.Uuid
+  instructionType  SiteInstructionType   @default(AI)
+  referenceNo      String?
+  subject          String
+  description      String
+  issuedBy         String
+  issuedDate       DateTime              @db.Date
+  hasCostImpact    Boolean               @default(false)
+  hasTimeImpact    Boolean               @default(false)
+  status           SiteInstructionStatus @default(OPEN)
+  variationOrderId String?               @db.Uuid
+  attachmentFileId String?               @db.Uuid
+  createdById      String                @db.Uuid
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  project        Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  variationOrder VariationOrder? @relation(fields: [variationOrderId], references: [id])
+  attachmentFile File?           @relation(fields: [attachmentFileId], references: [id])
+  createdBy      User            @relation(fields: [createdById], references: [id])
+
+  @@index([projectId, status])
 }
 
 

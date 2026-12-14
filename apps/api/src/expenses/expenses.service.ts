@@ -90,6 +90,15 @@ export class ExpensesService {
       category: row.category,
       status: row.status,
       expenseDate: formatDateOnly(row.expenseDate),
+      vendorId: row.vendorId ?? null,
+      vendor: row.vendor
+        ? {
+            id: row.vendor.id,
+            code: row.vendor.code ?? null,
+            name: row.vendor.name,
+            type: row.vendor.type,
+          }
+        : null,
       vendorName: row.vendorName,
       billReference: row.billReference ?? null,
       description: row.description,
@@ -269,6 +278,17 @@ export class ExpensesService {
     }
 
     const taxPercentStr = await this.resolveTaxPercent(dto.taxRateId);
+    let resolvedVendorName = dto.vendorName?.trim() || '';
+    if (dto.vendorId) {
+      const v = await this.prisma.vendor.findUnique({ where: { id: dto.vendorId } });
+      if (!v) {
+        throw AppException.unprocessable('VENDOR_NOT_FOUND', 'vendorId does not exist');
+      }
+      if (!resolvedVendorName) resolvedVendorName = v.name;
+    }
+    if (!resolvedVendorName) {
+      throw AppException.unprocessable('VENDOR_REQUIRED', 'Either vendorId or vendorName is required');
+    }
     const subtotalDec = roundMoney(dto.amount);
     const taxAmountDec = roundMoney(subtotalDec.mul(toDecimal(taxPercentStr)).div(100));
     const totalDec = subtotalDec.add(taxAmountDec);
@@ -297,7 +317,8 @@ export class ExpensesService {
           category: dto.category,
           status: dto.status ?? ExpenseStatus.UNPAID,
           expenseDate: new Date(`${dto.expenseDate}T00:00:00.000Z`),
-          vendorName: dto.vendorName.trim(),
+          vendorId: dto.vendorId ?? null,
+          vendorName: resolvedVendorName,
           billReference: dto.billReference?.trim() || null,
           description: dto.description.trim(),
           subtotal: formatMoney(subtotalDec),
@@ -366,6 +387,17 @@ export class ExpensesService {
     const resolvedCompanyId = dto.companyId ?? projectCompanyId ?? fallbackCompany.id;
 
     const taxPercentStr = await this.resolveTaxPercent(dto.taxRateId);
+    let resolvedVendorName = dto.vendorName?.trim() || '';
+    if (dto.vendorId) {
+      const v = await this.prisma.vendor.findUnique({ where: { id: dto.vendorId } });
+      if (!v) {
+        throw AppException.unprocessable('VENDOR_NOT_FOUND', 'vendorId does not exist');
+      }
+      if (!resolvedVendorName) resolvedVendorName = v.name;
+    }
+    if (!resolvedVendorName) {
+      throw AppException.unprocessable('VENDOR_REQUIRED', 'Either vendorId or vendorName is required');
+    }
     const subtotalDec = roundMoney(dto.amount);
     const taxAmountDec = roundMoney(subtotalDec.mul(toDecimal(taxPercentStr)).div(100));
     const totalDec = subtotalDec.add(taxAmountDec);
@@ -380,7 +412,8 @@ export class ExpensesService {
           projectCodeRef,
           category: dto.category,
           expenseDate: new Date(`${dto.expenseDate}T00:00:00.000Z`),
-          vendorName: dto.vendorName.trim(),
+          vendorId: dto.vendorId ?? null,
+          vendorName: resolvedVendorName,
           billReference: dto.billReference?.trim() || null,
           description: dto.description.trim(),
           subtotal: formatMoney(subtotalDec),

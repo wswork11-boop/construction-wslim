@@ -5,6 +5,7 @@ import {
   formatMoney,
   formatPercent,
   formatPurchaseOrderNumber,
+  PoReject,
   PurchaseOrderInput,
   PurchaseOrderStatus,
   Role,
@@ -112,6 +113,15 @@ export class PurchaseOrdersService {
       status: row.status,
       orderDate: formatDateOnly(row.orderDate),
       expectedDeliveryDate: formatDateOnly(row.expectedDeliveryDate),
+      vendorId: row.vendorId ?? null,
+      vendor: row.vendor
+        ? {
+            id: row.vendor.id,
+            code: row.vendor.code ?? null,
+            name: row.vendor.name,
+            type: row.vendor.type,
+          }
+        : null,
       vendorName: row.vendorName,
       vendorContact: row.vendorContact ?? null,
       vendorAddress: row.vendorAddress ?? null,
@@ -130,6 +140,17 @@ export class PurchaseOrdersService {
             status: row.expense.status,
           }
         : null,
+      approvedById: row.approvedById ?? null,
+      approvedBy: row.approvedBy
+        ? {
+            id: row.approvedBy.id,
+            name: row.approvedBy.name,
+            role: row.approvedBy.role,
+          }
+        : null,
+      approvedAt:
+        row.approvedAt instanceof Date ? row.approvedAt.toISOString() : row.approvedAt ?? null,
+      rejectionReason: row.rejectionReason ?? null,
       createdById: row.createdById,
       createdBy: row.createdBy
         ? {
@@ -174,9 +195,11 @@ export class PurchaseOrdersService {
       include: {
         company: true,
         project: { include: { company: true } },
+        vendor: true,
         taxRate: true,
         expense: true,
         createdBy: true,
+        approvedBy: true,
         items: { orderBy: { sortOrder: 'asc' } },
       },
     });
@@ -227,9 +250,11 @@ export class PurchaseOrdersService {
       include: {
         company: true,
         project: { include: { company: true } },
+        vendor: true,
         taxRate: true,
         expense: true,
         createdBy: true,
+        approvedBy: true,
         items: { orderBy: { sortOrder: 'asc' } },
       },
     });
@@ -240,6 +265,29 @@ export class PurchaseOrdersService {
       await this.projectAccessService.assertMember(user, row.projectId);
     }
     return this.serialize(row);
+  }
+
+  private async resolveVendorFields(dto: PurchaseOrderInput) {
+    let vendorId = dto.vendorId ?? null;
+    let vendorName = dto.vendorName?.trim() || '';
+    let vendorContact = dto.vendorContact?.trim() || null;
+    let vendorAddress = dto.vendorAddress?.trim() || null;
+
+    if (vendorId) {
+      const v = await this.prisma.vendor.findUnique({ where: { id: vendorId } });
+      if (!v) {
+        throw AppException.unprocessable('VENDOR_NOT_FOUND', 'vendorId does not exist');
+      }
+      if (!vendorName) vendorName = v.name;
+      if (!vendorContact) vendorContact = v.contactPerson || v.phone || null;
+      if (!vendorAddress) vendorAddress = v.address || null;
+    }
+
+    if (!vendorName) {
+      throw AppException.unprocessable('VENDOR_REQUIRED', 'Either vendorId or vendorName is required');
+    }
+
+    return { vendorId, vendorName, vendorContact, vendorAddress };
   }
 
   async create(user: AuthUser, dto: PurchaseOrderInput) {
@@ -258,6 +306,7 @@ export class PurchaseOrdersService {
       );
     }
 
+    const vendorFields = await this.resolveVendorFields(dto);
     const fallbackCompany = await this.companyService.getCompany(user);
     const resolvedCompanyId = dto.companyId ?? projectCompanyId ?? fallbackCompany.id;
     const resolvedCompany = await this.companyService.getCompanyById(resolvedCompanyId);
@@ -285,9 +334,10 @@ export class PurchaseOrdersService {
           expectedDeliveryDate: dto.expectedDeliveryDate
             ? new Date(`${dto.expectedDeliveryDate}T00:00:00.000Z`)
             : null,
-          vendorName: dto.vendorName.trim(),
-          vendorContact: dto.vendorContact?.trim() || null,
-          vendorAddress: dto.vendorAddress?.trim() || null,
+          vendorId: vendorFields.vendorId,
+          vendorName: vendorFields.vendorName,
+          vendorContact: vendorFields.vendorContact,
+          vendorAddress: vendorFields.vendorAddress,
           deliveryAddress: dto.deliveryAddress?.trim() || null,
           subtotal,
           taxRateId: dto.taxRateId ?? null,
@@ -349,6 +399,7 @@ export class PurchaseOrdersService {
       projectCompanyId = project.companyId ?? null;
     }
 
+    const vendorFields = await this.resolveVendorFields(dto);
     const resolvedCompanyId = dto.companyId ?? projectCompanyId ?? existing.companyId;
     const taxPercentStr = await this.resolveTaxPercent(dto.taxRateId);
     const { computedItems, subtotal, taxAmount, total } = this.computeTotals(dto.items, taxPercentStr);
@@ -365,9 +416,10 @@ export class PurchaseOrdersService {
           expectedDeliveryDate: dto.expectedDeliveryDate
             ? new Date(`${dto.expectedDeliveryDate}T00:00:00.000Z`)
             : null,
-          vendorName: dto.vendorName.trim(),
-          vendorContact: dto.vendorContact?.trim() || null,
-          vendorAddress: dto.vendorAddress?.trim() || null,
+          vendorId: vendorFields.vendorId,
+          vendorName: vendorFields.vendorName,
+          vendorContact: vendorFields.vendorContact,
+          vendorAddress: vendorFields.vendorAddress,
           deliveryAddress: dto.deliveryAddress?.trim() || null,
           subtotal,
           taxRateId: dto.taxRateId ?? null,
@@ -375,6 +427,7 @@ export class PurchaseOrdersService {
           taxAmount,
           total,
           notes: dto.notes?.trim() || null,
+          rejectionReason: null,
         },
       });
 
@@ -437,9 +490,43 @@ export class PurchaseOrdersService {
       throw AppException.conflict('PO_INVALID_STATUS', 'Only DRAFT purchase orders can be issued');
     }
 
+    const company = existing.companyId
+      ? await this.companyService.getCompanyById(existing.companyId)
+      : await this.companyService.getCompany(user);
+
+    const threshold =
+      company?.poApprovalThreshold !== null && company?.poApprovalThreshold !== undefined
+        ? toDecimal(company.poApprovalThreshold)
+        : null;
+
+    if (
+      user.role === Role.PROJECT_MANAGER &&
+      threshold !== null &&
+      toDecimal(existing.total).gt(threshold)
+    ) {
+      await this.prisma.purchaseOrder.update({
+        where: { id },
+        data: { status: PurchaseOrderStatus.PENDING_APPROVAL, rejectionReason: null },
+      });
+      const full = await this.getById(user, id);
+      await this.auditService.log({
+        userId: user.id,
+        entity: 'PurchaseOrder',
+        entityId: id,
+        action: 'SUBMIT_FOR_APPROVAL',
+        after: full,
+      });
+      return full;
+    }
+
     await this.prisma.purchaseOrder.update({
       where: { id },
-      data: { status: PurchaseOrderStatus.ISSUED },
+      data: {
+        status: PurchaseOrderStatus.ISSUED,
+        approvedById: user.id,
+        approvedAt: new Date(),
+        rejectionReason: null,
+      },
     });
     const full = await this.getById(user, id);
     await this.auditService.log({
@@ -447,6 +534,95 @@ export class PurchaseOrdersService {
       entity: 'PurchaseOrder',
       entityId: id,
       action: 'ISSUE',
+      after: full,
+    });
+    return full;
+  }
+
+  async submitForApproval(user: AuthUser, id: string) {
+    const existing = await this.prisma.purchaseOrder.findUnique({ where: { id } });
+    if (!existing) {
+      throw AppException.notFound('NOT_FOUND', 'Purchase order not found');
+    }
+    if (existing.projectId) {
+      await this.projectAccessService.assertMember(user, existing.projectId);
+    }
+    if (existing.status !== PurchaseOrderStatus.DRAFT) {
+      throw AppException.conflict(
+        'PO_INVALID_STATUS',
+        'Only DRAFT purchase orders can be submitted for approval',
+      );
+    }
+    await this.prisma.purchaseOrder.update({
+      where: { id },
+      data: { status: PurchaseOrderStatus.PENDING_APPROVAL, rejectionReason: null },
+    });
+    const full = await this.getById(user, id);
+    await this.auditService.log({
+      userId: user.id,
+      entity: 'PurchaseOrder',
+      entityId: id,
+      action: 'SUBMIT_FOR_APPROVAL',
+      after: full,
+    });
+    return full;
+  }
+
+  async approve(user: AuthUser, id: string) {
+    const existing = await this.prisma.purchaseOrder.findUnique({ where: { id } });
+    if (!existing) {
+      throw AppException.notFound('NOT_FOUND', 'Purchase order not found');
+    }
+    if (existing.status !== PurchaseOrderStatus.PENDING_APPROVAL) {
+      throw AppException.conflict(
+        'PO_INVALID_STATUS',
+        'Only PENDING_APPROVAL purchase orders can be approved',
+      );
+    }
+    await this.prisma.purchaseOrder.update({
+      where: { id },
+      data: {
+        status: PurchaseOrderStatus.ISSUED,
+        approvedById: user.id,
+        approvedAt: new Date(),
+        rejectionReason: null,
+      },
+    });
+    const full = await this.getById(user, id);
+    await this.auditService.log({
+      userId: user.id,
+      entity: 'PurchaseOrder',
+      entityId: id,
+      action: 'APPROVE',
+      after: full,
+    });
+    return full;
+  }
+
+  async reject(user: AuthUser, id: string, dto: PoReject) {
+    const existing = await this.prisma.purchaseOrder.findUnique({ where: { id } });
+    if (!existing) {
+      throw AppException.notFound('NOT_FOUND', 'Purchase order not found');
+    }
+    if (existing.status !== PurchaseOrderStatus.PENDING_APPROVAL) {
+      throw AppException.conflict(
+        'PO_INVALID_STATUS',
+        'Only PENDING_APPROVAL purchase orders can be rejected',
+      );
+    }
+    await this.prisma.purchaseOrder.update({
+      where: { id },
+      data: {
+        status: PurchaseOrderStatus.DRAFT,
+        rejectionReason: dto.reason.trim(),
+      },
+    });
+    const full = await this.getById(user, id);
+    await this.auditService.log({
+      userId: user.id,
+      entity: 'PurchaseOrder',
+      entityId: id,
+      action: 'REJECT',
       after: full,
     });
     return full;
@@ -511,6 +687,7 @@ export class PurchaseOrdersService {
       category: po.category,
       status: 'UNPAID',
       expenseDate: getKlTodayDateStr(),
+      vendorId: po.vendorId ?? null,
       vendorName: po.vendorName,
       billReference: po.number,
       description: `PO ${po.number}: ${itemSummary || po.vendorName}`,

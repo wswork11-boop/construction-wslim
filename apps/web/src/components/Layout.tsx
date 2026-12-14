@@ -297,9 +297,14 @@ export const Layout: React.FC = () => {
 
         <div className="grp">Setup</div>
         {(user?.role === Role.OWNER || user?.role === Role.OFFICE) && (
-          <NavLink to="/clients" className={({ isActive }) => (isActive ? 'on' : '')}>
-            Clients
-          </NavLink>
+          <>
+            <NavLink to="/clients" className={({ isActive }) => (isActive ? 'on' : '')}>
+              Clients
+            </NavLink>
+            <NavLink to="/vendors" className={({ isActive }) => (isActive ? 'on' : '')}>
+              Vendors &amp; Subcons
+            </NavLink>
+          </>
         )}
         {user?.role === Role.OWNER && (
           <NavLink to="/users" className={({ isActive }) => (isActive ? 'on' : '')}>

@@ -166,10 +166,112 @@ export const DilapidationStatusSchema = z.enum(['DRAFT', 'FINAL']);
 
 export const PurchaseOrderStatus = {
   DRAFT: 'DRAFT',
+  PENDING_APPROVAL: 'PENDING_APPROVAL',
   ISSUED: 'ISSUED',
   FULFILLED: 'FULFILLED',
   CANCELLED: 'CANCELLED',
 } as const;
 export type PurchaseOrderStatus = (typeof PurchaseOrderStatus)[keyof typeof PurchaseOrderStatus];
-export const PurchaseOrderStatusSchema = z.enum(['DRAFT', 'ISSUED', 'FULFILLED', 'CANCELLED']);
+export const PurchaseOrderStatusSchema = z.enum([
+  'DRAFT',
+  'PENDING_APPROVAL',
+  'ISSUED',
+  'FULFILLED',
+  'CANCELLED',
+]);
+
+export const VendorType = {
+  SUPPLIER: 'SUPPLIER',
+  SUBCONTRACTOR: 'SUBCONTRACTOR',
+} as const;
+export type VendorType = (typeof VendorType)[keyof typeof VendorType];
+export const VendorTypeSchema = z.enum(['SUPPLIER', 'SUBCONTRACTOR']);
+
+export const MilestoneStatus = {
+  NOT_STARTED: 'NOT_STARTED',
+  IN_PROGRESS: 'IN_PROGRESS',
+  DELAYED: 'DELAYED',
+  COMPLETED: 'COMPLETED',
+} as const;
+export type MilestoneStatus = (typeof MilestoneStatus)[keyof typeof MilestoneStatus];
+export const MilestoneStatusSchema = z.enum(['NOT_STARTED', 'IN_PROGRESS', 'DELAYED', 'COMPLETED']);
+
+export const EotStatus = {
+  DRAFT: 'DRAFT',
+  SUBMITTED: 'SUBMITTED',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+} as const;
+export type EotStatus = (typeof EotStatus)[keyof typeof EotStatus];
+export const EotStatusSchema = z.enum(['DRAFT', 'SUBMITTED', 'APPROVED', 'REJECTED']);
+
+export const SnagPriority = {
+  LOW: 'LOW',
+  MEDIUM: 'MEDIUM',
+  HIGH: 'HIGH',
+  CRITICAL: 'CRITICAL',
+} as const;
+export type SnagPriority = (typeof SnagPriority)[keyof typeof SnagPriority];
+export const SnagPrioritySchema = z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']);
+
+export const SnagStatus = {
+  OPEN: 'OPEN',
+  IN_PROGRESS: 'IN_PROGRESS',
+  RECTIFIED: 'RECTIFIED',
+  CLOSED: 'CLOSED',
+} as const;
+export type SnagStatus = (typeof SnagStatus)[keyof typeof SnagStatus];
+export const SnagStatusSchema = z.enum(['OPEN', 'IN_PROGRESS', 'RECTIFIED', 'CLOSED']);
+
+export const DrawingDiscipline = {
+  ARCHITECTURAL: 'ARCHITECTURAL',
+  STRUCTURAL: 'STRUCTURAL',
+  CIVIL: 'CIVIL',
+  MEP: 'MEP',
+  LANDSCAPE: 'LANDSCAPE',
+  OTHER: 'OTHER',
+} as const;
+export type DrawingDiscipline = (typeof DrawingDiscipline)[keyof typeof DrawingDiscipline];
+export const DrawingDisciplineSchema = z.enum([
+  'ARCHITECTURAL',
+  'STRUCTURAL',
+  'CIVIL',
+  'MEP',
+  'LANDSCAPE',
+  'OTHER',
+]);
+
+export const DrawingStatus = {
+  FOR_CONSTRUCTION: 'FOR_CONSTRUCTION',
+  FOR_INFO: 'FOR_INFO',
+  SUPERSEDED: 'SUPERSEDED',
+} as const;
+export type DrawingStatus = (typeof DrawingStatus)[keyof typeof DrawingStatus];
+export const DrawingStatusSchema = z.enum(['FOR_CONSTRUCTION', 'FOR_INFO', 'SUPERSEDED']);
+
+export const RfiStatus = {
+  OPEN: 'OPEN',
+  ANSWERED: 'ANSWERED',
+  CLOSED: 'CLOSED',
+} as const;
+export type RfiStatus = (typeof RfiStatus)[keyof typeof RfiStatus];
+export const RfiStatusSchema = z.enum(['OPEN', 'ANSWERED', 'CLOSED']);
+
+export const SiteInstructionType = {
+  AI: 'AI',
+  CVI: 'CVI',
+  EI: 'EI',
+  CLIENT: 'CLIENT',
+} as const;
+export type SiteInstructionType = (typeof SiteInstructionType)[keyof typeof SiteInstructionType];
+export const SiteInstructionTypeSchema = z.enum(['AI', 'CVI', 'EI', 'CLIENT']);
+
+export const SiteInstructionStatus = {
+  OPEN: 'OPEN',
+  ACTIONED: 'ACTIONED',
+  CLOSED: 'CLOSED',
+} as const;
+export type SiteInstructionStatus =
+  (typeof SiteInstructionStatus)[keyof typeof SiteInstructionStatus];
+export const SiteInstructionStatusSchema = z.enum(['OPEN', 'ACTIONED', 'CLOSED']);
 

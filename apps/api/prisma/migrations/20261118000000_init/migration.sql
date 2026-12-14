@@ -1183,6 +1183,266 @@ ALTER TABLE "PurchaseOrder" ADD CONSTRAINT "PurchaseOrder_expenseId_fkey" FOREIG
 ALTER TABLE "PurchaseOrder" ADD CONSTRAINT "PurchaseOrder_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "PurchaseOrderItem" ADD CONSTRAINT "PurchaseOrderItem_purchaseOrderId_fkey" FOREIGN KEY ("purchaseOrderId") REFERENCES "PurchaseOrder"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
+-- Spec 11 - Vendors, Subcontractors, Project Cost Control & PO Approval
+DO $$ BEGIN
+    ALTER TYPE "PurchaseOrderStatus" ADD VALUE IF NOT EXISTS 'PENDING_APPROVAL';
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END $$;
+
+DO $$ BEGIN
+    CREATE TYPE "VendorType" AS ENUM ('SUPPLIER', 'SUBCONTRACTOR');
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END $$;
+
+CREATE TABLE IF NOT EXISTS "Vendor" (
+    "id" UUID NOT NULL,
+    "code" TEXT,
+    "name" TEXT NOT NULL,
+    "type" "VendorType" NOT NULL DEFAULT 'SUPPLIER',
+    "registrationNo" TEXT,
+    "tin" TEXT,
+    "sstNo" TEXT,
+    "contactPerson" TEXT,
+    "phone" TEXT,
+    "email" TEXT,
+    "address" TEXT,
+    "bankDetails" TEXT,
+    "defaultPaymentTermDays" INTEGER NOT NULL DEFAULT 30,
+    "isActive" BOOLEAN NOT NULL DEFAULT true,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "Vendor_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE IF NOT EXISTS "ProjectBudgetLine" (
+    "id" UUID NOT NULL,
+    "projectId" UUID NOT NULL,
+    "category" "ExpenseCategory" NOT NULL,
+    "budgetAmount" DECIMAL(14,2) NOT NULL DEFAULT 0,
+    "notes" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "ProjectBudgetLine_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX IF NOT EXISTS "Vendor_type_isActive_idx" ON "Vendor"("type", "isActive");
+CREATE INDEX IF NOT EXISTS "Vendor_name_idx" ON "Vendor"("name");
+CREATE UNIQUE INDEX IF NOT EXISTS "ProjectBudgetLine_projectId_category_key" ON "ProjectBudgetLine"("projectId", "category");
+CREATE INDEX IF NOT EXISTS "ProjectBudgetLine_projectId_idx" ON "ProjectBudgetLine"("projectId");
+
+ALTER TABLE "ProjectBudgetLine" ADD CONSTRAINT "ProjectBudgetLine_projectId_fkey" FOREIGN KEY ("projectId") REFERENCES "Project"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+ALTER TABLE "Company" ADD COLUMN IF NOT EXISTS "poApprovalThreshold" DECIMAL(14,2);
+ALTER TABLE "Expense" ADD COLUMN IF NOT EXISTS "vendorId" UUID;
+ALTER TABLE "Expense" ADD CONSTRAINT "Expense_vendorId_fkey" FOREIGN KEY ("vendorId") REFERENCES "Vendor"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+ALTER TABLE "PurchaseOrder" ADD COLUMN IF NOT EXISTS "vendorId" UUID;
+ALTER TABLE "PurchaseOrder" ADD COLUMN IF NOT EXISTS "approvedById" UUID;
+ALTER TABLE "PurchaseOrder" ADD COLUMN IF NOT EXISTS "approvedAt" TIMESTAMP(3);
+ALTER TABLE "PurchaseOrder" ADD COLUMN IF NOT EXISTS "rejectionReason" TEXT;
+ALTER TABLE "PurchaseOrder" ADD CONSTRAINT "PurchaseOrder_vendorId_fkey" FOREIGN KEY ("vendorId") REFERENCES "Vendor"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "PurchaseOrder" ADD CONSTRAINT "PurchaseOrder_approvedById_fkey" FOREIGN KEY ("approvedById") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Spec 12 - Work Programme (Milestones & EOT) & Defect / Snag Tracker
+DO $$ BEGIN
+    CREATE TYPE "MilestoneStatus" AS ENUM ('NOT_STARTED', 'IN_PROGRESS', 'DELAYED', 'COMPLETED');
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+DO $$ BEGIN
+    CREATE TYPE "EotStatus" AS ENUM ('DRAFT', 'SUBMITTED', 'APPROVED', 'REJECTED');
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+DO $$ BEGIN
+    CREATE TYPE "SnagPriority" AS ENUM ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL');
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+DO $$ BEGIN
+    CREATE TYPE "SnagStatus" AS ENUM ('OPEN', 'IN_PROGRESS', 'RECTIFIED', 'CLOSED');
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+CREATE TABLE IF NOT EXISTS "ProjectMilestone" (
+    "id" UUID NOT NULL,
+    "projectId" UUID NOT NULL,
+    "sortOrder" INTEGER NOT NULL DEFAULT 0,
+    "name" TEXT NOT NULL,
+    "plannedStart" DATE NOT NULL,
+    "plannedEnd" DATE NOT NULL,
+    "actualStart" DATE,
+    "actualEnd" DATE,
+    "weightPercent" DECIMAL(5,2) NOT NULL DEFAULT 0,
+    "progressPercent" DECIMAL(5,2) NOT NULL DEFAULT 0,
+    "status" "MilestoneStatus" NOT NULL DEFAULT 'NOT_STARTED',
+    "notes" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "ProjectMilestone_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE IF NOT EXISTS "ProjectEot" (
+    "id" UUID NOT NULL,
+    "number" TEXT NOT NULL,
+    "projectId" UUID NOT NULL,
+    "title" TEXT NOT NULL,
+    "reason" TEXT NOT NULL,
+    "requestedDays" INTEGER NOT NULL,
+    "approvedDays" INTEGER NOT NULL DEFAULT 0,
+    "status" "EotStatus" NOT NULL DEFAULT 'DRAFT',
+    "submittedDate" DATE,
+    "approvedDate" DATE,
+    "createdById" UUID NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "ProjectEot_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE IF NOT EXISTS "ProjectSnag" (
+    "id" UUID NOT NULL,
+    "number" TEXT NOT NULL,
+    "projectId" UUID NOT NULL,
+    "title" TEXT NOT NULL,
+    "description" TEXT,
+    "location" TEXT NOT NULL,
+    "trade" TEXT,
+    "priority" "SnagPriority" NOT NULL DEFAULT 'MEDIUM',
+    "status" "SnagStatus" NOT NULL DEFAULT 'OPEN',
+    "assignedToUserId" UUID,
+    "assignedSubcontractor" TEXT,
+    "dueDate" DATE,
+    "beforePhotoFileId" UUID,
+    "afterPhotoFileId" UUID,
+    "rectificationNotes" TEXT,
+    "reportedById" UUID NOT NULL,
+    "closedById" UUID,
+    "closedAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "ProjectSnag_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX IF NOT EXISTS "ProjectMilestone_projectId_sortOrder_idx" ON "ProjectMilestone"("projectId", "sortOrder");
+CREATE UNIQUE INDEX IF NOT EXISTS "ProjectEot_number_key" ON "ProjectEot"("number");
+CREATE INDEX IF NOT EXISTS "ProjectEot_projectId_status_idx" ON "ProjectEot"("projectId", "status");
+CREATE UNIQUE INDEX IF NOT EXISTS "ProjectSnag_number_key" ON "ProjectSnag"("number");
+CREATE INDEX IF NOT EXISTS "ProjectSnag_projectId_status_idx" ON "ProjectSnag"("projectId", "status");
+CREATE INDEX IF NOT EXISTS "ProjectSnag_priority_idx" ON "ProjectSnag"("priority");
+
+ALTER TABLE "ProjectMilestone" ADD CONSTRAINT "ProjectMilestone_projectId_fkey" FOREIGN KEY ("projectId") REFERENCES "Project"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "ProjectEot" ADD CONSTRAINT "ProjectEot_projectId_fkey" FOREIGN KEY ("projectId") REFERENCES "Project"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "ProjectEot" ADD CONSTRAINT "ProjectEot_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "ProjectSnag" ADD CONSTRAINT "ProjectSnag_projectId_fkey" FOREIGN KEY ("projectId") REFERENCES "Project"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "ProjectSnag" ADD CONSTRAINT "ProjectSnag_assignedToUserId_fkey" FOREIGN KEY ("assignedToUserId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "ProjectSnag" ADD CONSTRAINT "ProjectSnag_reportedById_fkey" FOREIGN KEY ("reportedById") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "ProjectSnag" ADD CONSTRAINT "ProjectSnag_closedById_fkey" FOREIGN KEY ("closedById") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "ProjectSnag" ADD CONSTRAINT "ProjectSnag_beforePhotoFileId_fkey" FOREIGN KEY ("beforePhotoFileId") REFERENCES "File"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "ProjectSnag" ADD CONSTRAINT "ProjectSnag_afterPhotoFileId_fkey" FOREIGN KEY ("afterPhotoFileId") REFERENCES "File"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Spec 13 - Document Control (Drawings, RFIs & Site Instructions)
+DO $$ BEGIN
+    CREATE TYPE "DrawingDiscipline" AS ENUM ('ARCHITECTURAL', 'STRUCTURAL', 'CIVIL', 'MEP', 'LANDSCAPE', 'OTHER');
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+DO $$ BEGIN
+    CREATE TYPE "DrawingStatus" AS ENUM ('FOR_CONSTRUCTION', 'FOR_INFO', 'SUPERSEDED');
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+DO $$ BEGIN
+    CREATE TYPE "RfiStatus" AS ENUM ('OPEN', 'ANSWERED', 'CLOSED');
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+DO $$ BEGIN
+    CREATE TYPE "SiteInstructionType" AS ENUM ('AI', 'CVI', 'EI', 'CLIENT');
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+DO $$ BEGIN
+    CREATE TYPE "SiteInstructionStatus" AS ENUM ('OPEN', 'ACTIONED', 'CLOSED');
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+CREATE TABLE IF NOT EXISTS "ProjectDrawing" (
+    "id" UUID NOT NULL,
+    "projectId" UUID NOT NULL,
+    "rootId" UUID,
+    "drawingNumber" TEXT NOT NULL,
+    "title" TEXT NOT NULL,
+    "discipline" "DrawingDiscipline" NOT NULL DEFAULT 'ARCHITECTURAL',
+    "revisionNo" INTEGER NOT NULL DEFAULT 0,
+    "revisionLabel" TEXT NOT NULL DEFAULT 'Rev 0',
+    "status" "DrawingStatus" NOT NULL DEFAULT 'FOR_CONSTRUCTION',
+    "issueDate" DATE NOT NULL,
+    "fileId" UUID NOT NULL,
+    "notes" TEXT,
+    "uploadedById" UUID NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "ProjectDrawing_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE IF NOT EXISTS "ProjectRfi" (
+    "id" UUID NOT NULL,
+    "number" TEXT NOT NULL,
+    "projectId" UUID NOT NULL,
+    "subject" TEXT NOT NULL,
+    "question" TEXT NOT NULL,
+    "raisedTo" TEXT NOT NULL,
+    "status" "RfiStatus" NOT NULL DEFAULT 'OPEN',
+    "dueDate" DATE,
+    "response" TEXT,
+    "respondedAt" TIMESTAMP(3),
+    "attachmentFileId" UUID,
+    "createdById" UUID NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "ProjectRfi_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE IF NOT EXISTS "SiteInstruction" (
+    "id" UUID NOT NULL,
+    "number" TEXT NOT NULL,
+    "projectId" UUID NOT NULL,
+    "instructionType" "SiteInstructionType" NOT NULL DEFAULT 'AI',
+    "referenceNo" TEXT,
+    "subject" TEXT NOT NULL,
+    "description" TEXT NOT NULL,
+    "issuedBy" TEXT NOT NULL,
+    "issuedDate" DATE NOT NULL,
+    "hasCostImpact" BOOLEAN NOT NULL DEFAULT false,
+    "hasTimeImpact" BOOLEAN NOT NULL DEFAULT false,
+    "status" "SiteInstructionStatus" NOT NULL DEFAULT 'OPEN',
+    "variationOrderId" UUID,
+    "attachmentFileId" UUID,
+    "createdById" UUID NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "SiteInstruction_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX IF NOT EXISTS "ProjectDrawing_projectId_discipline_status_idx" ON "ProjectDrawing"("projectId", "discipline", "status");
+CREATE INDEX IF NOT EXISTS "ProjectDrawing_rootId_idx" ON "ProjectDrawing"("rootId");
+CREATE UNIQUE INDEX IF NOT EXISTS "ProjectRfi_number_key" ON "ProjectRfi"("number");
+CREATE INDEX IF NOT EXISTS "ProjectRfi_projectId_status_idx" ON "ProjectRfi"("projectId", "status");
+CREATE UNIQUE INDEX IF NOT EXISTS "SiteInstruction_number_key" ON "SiteInstruction"("number");
+CREATE INDEX IF NOT EXISTS "SiteInstruction_projectId_status_idx" ON "SiteInstruction"("projectId", "status");
+
+ALTER TABLE "ProjectDrawing" ADD CONSTRAINT "ProjectDrawing_projectId_fkey" FOREIGN KEY ("projectId") REFERENCES "Project"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "ProjectDrawing" ADD CONSTRAINT "ProjectDrawing_fileId_fkey" FOREIGN KEY ("fileId") REFERENCES "File"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "ProjectDrawing" ADD CONSTRAINT "ProjectDrawing_uploadedById_fkey" FOREIGN KEY ("uploadedById") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "ProjectRfi" ADD CONSTRAINT "ProjectRfi_projectId_fkey" FOREIGN KEY ("projectId") REFERENCES "Project"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "ProjectRfi" ADD CONSTRAINT "ProjectRfi_attachmentFileId_fkey" FOREIGN KEY ("attachmentFileId") REFERENCES "File"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "ProjectRfi" ADD CONSTRAINT "ProjectRfi_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "SiteInstruction" ADD CONSTRAINT "SiteInstruction_projectId_fkey" FOREIGN KEY ("projectId") REFERENCES "Project"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "SiteInstruction" ADD CONSTRAINT "SiteInstruction_variationOrderId_fkey" FOREIGN KEY ("variationOrderId") REFERENCES "VariationOrder"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "SiteInstruction" ADD CONSTRAINT "SiteInstruction_attachmentFileId_fkey" FOREIGN KEY ("attachmentFileId") REFERENCES "File"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "SiteInstruction" ADD CONSTRAINT "SiteInstruction_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
 
 
 

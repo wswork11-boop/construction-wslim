@@ -3,6 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Role } from '@construction/shared';
 import { apiDownload, apiFetch } from '../lib/api';
 import { authStore } from '../lib/auth';
+import { ProjectProgrammeTab } from '../components/ProjectProgrammeTab';
+import { ProjectSnagsTab } from '../components/ProjectSnagsTab';
+import { ProjectDocumentsTab } from '../components/ProjectDocumentsTab';
 import { activeProjectStore } from '../lib/active-project';
 
 export const ProjectDetailPage: React.FC = () => {
@@ -22,10 +25,24 @@ export const ProjectDetailPage: React.FC = () => {
   const [projectInvoices, setProjectInvoices] = useState<any[]>([]);
   const [projectPurchaseOrders, setProjectPurchaseOrders] = useState<any[]>([]);
   const [projectExpenses, setProjectExpenses] = useState<any[]>([]);
+  const [costControl, setCostControl] = useState<any | null>(null);
+  const [budgetDraft, setBudgetDraft] = useState<Record<string, string>>({});
+  const [savingBudget, setSavingBudget] = useState(false);
   const [allUsers, setAllUsers] = useState<any[]>([]);
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [tab, setTab] = useState<
-    'overview' | 'contract' | 'vos' | 'claims' | 'pos' | 'expenses' | 'reports' | 'team'
+    | 'overview'
+    | 'programme'
+    | 'snags'
+    | 'documents'
+    | 'contract'
+    | 'vos'
+    | 'claims'
+    | 'costControl'
+    | 'pos'
+    | 'expenses'
+    | 'reports'
+    | 'team'
   >('overview');
 
   // Variation Order form
@@ -88,6 +105,16 @@ export const ProjectDetailPage: React.FC = () => {
           apiFetch(`/expenses?projectId=${id}&pageSize=100`)
             .then((r) => setProjectExpenses(r.items || []))
             .catch(() => setProjectExpenses([])),
+          apiFetch(`/projects/${id}/cost-control`)
+            .then((cc) => {
+              setCostControl(cc);
+              const nextDraft: Record<string, string> = {};
+              for (const row of cc.categories || []) {
+                nextDraft[row.category] = row.budget;
+              }
+              setBudgetDraft(nextDraft);
+            })
+            .catch(() => setCostControl(null)),
         ]);
       }
 
@@ -257,6 +284,15 @@ export const ProjectDetailPage: React.FC = () => {
         <span className={tab === 'overview' ? 'on' : ''} onClick={() => setTab('overview')}>
           Summary
         </span>
+        <span className={tab === 'programme' ? 'on' : ''} onClick={() => setTab('programme')}>
+          Programme &amp; EOT
+        </span>
+        <span className={tab === 'snags' ? 'on' : ''} onClick={() => setTab('snags')}>
+          Snags / Defects
+        </span>
+        <span className={tab === 'documents' ? 'on' : ''} onClick={() => setTab('documents')}>
+          Documents
+        </span>
         {!isSiteStaff && (
           <>
             <span className={tab === 'contract' ? 'on' : ''} onClick={() => setTab('contract')}>
@@ -267,6 +303,9 @@ export const ProjectDetailPage: React.FC = () => {
             </span>
             <span className={tab === 'claims' ? 'on' : ''} onClick={() => setTab('claims')}>
               Claims &amp; invoices ({projectInvoices.length})
+            </span>
+            <span className={tab === 'costControl' ? 'on' : ''} onClick={() => setTab('costControl')}>
+              Cost Control
             </span>
             <span className={tab === 'pos' ? 'on' : ''} onClick={() => setTab('pos')}>
               Purchase orders ({projectPurchaseOrders.length})
@@ -407,6 +446,106 @@ export const ProjectDetailPage: React.FC = () => {
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {tab === 'programme' && (
+        <ProjectProgrammeTab projectId={project.id} isSiteStaff={isSiteStaff} />
+      )}
+
+      {tab === 'snags' && (
+        <ProjectSnagsTab projectId={project.id} isSiteStaff={isSiteStaff} />
+      )}
+
+      {tab === 'documents' && (
+        <ProjectDocumentsTab projectId={project.id} isSiteStaff={isSiteStaff} />
+      )}
+
+      {tab === 'costControl' && !isSiteStaff && costControl && (
+        <div>
+          <div className="grid g4" style={{ marginBottom: 12 }}>
+            <div className="card stat">
+              <div className="small muted">Revised Contract Sum</div>
+              <div className="big">RM {costControl.contractSum}</div>
+            </div>
+            <div className="card stat">
+              <div className="small muted">Total Budget</div>
+              <div className="big">RM {costControl.budgetTotal}</div>
+            </div>
+            <div className="card stat">
+              <div className="small muted">Committed + Actual</div>
+              <div className="big">RM {costControl.totalCostExposure}</div>
+            </div>
+            <div className="card stat">
+              <div className="small muted">Projected Profit ({costControl.projectedMarginPercent}%)</div>
+              <div className="big">RM {costControl.projectedProfit}</div>
+            </div>
+          </div>
+
+          <div className="card">
+            <div className="top" style={{ marginBottom: 10 }}>
+              <h2 style={{ margin: 0 }}>Budget vs Committed POs vs Actual Expenses</h2>
+              <span className="sp" />
+              <button
+                className="btn pri sm"
+                disabled={savingBudget}
+                onClick={async () => {
+                  setSavingBudget(true);
+                  setError(null);
+                  try {
+                    const lines = Object.entries(budgetDraft).map(([category, budgetAmount]) => ({
+                      category,
+                      budgetAmount: budgetAmount || '0.00',
+                    }));
+                    await apiFetch(`/projects/${project.id}/budget`, {
+                      method: 'PUT',
+                      body: JSON.stringify({ lines }),
+                    });
+                    await loadProject();
+                  } catch (err: any) {
+                    setError(err.message);
+                  } finally {
+                    setSavingBudget(false);
+                  }
+                }}
+              >
+                {savingBudget ? 'Saving...' : 'Save Budget'}
+              </button>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th className="num">Budget (RM)</th>
+                  <th className="num">Committed POs (RM)</th>
+                  <th className="num">Actual Expenses (RM)</th>
+                  <th className="num">Total Exposure (RM)</th>
+                  <th className="num">Variance (RM)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(costControl.categories || []).map((row: any) => (
+                  <tr key={row.category}>
+                    <td className="bold">{row.category}</td>
+                    <td className="num">
+                      <input
+                        className="n"
+                        style={{ maxWidth: 130, textAlign: 'right' }}
+                        value={budgetDraft[row.category] ?? row.budget}
+                        onChange={(e) =>
+                          setBudgetDraft({ ...budgetDraft, [row.category]: e.target.value })
+                        }
+                      />
+                    </td>
+                    <td className="num">{row.committed}</td>
+                    <td className="num">{row.actual}</td>
+                    <td className="num bold">{row.totalExposure}</td>
+                    <td className="num">{row.variance}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

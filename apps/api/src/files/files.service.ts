@@ -17,6 +17,10 @@ const PURPOSE_RULES: Record<string, { allowedMime: string[]; maxSize: number }> 
     allowedMime: ['image/jpeg', 'image/png', 'image/webp'],
     maxSize: 10 * 1024 * 1024, // 10 MB
   },
+  SNAG_PHOTO: {
+    allowedMime: ['image/jpeg', 'image/png', 'image/webp'],
+    maxSize: 10 * 1024 * 1024, // 10 MB
+  },
   COMPANY_LOGO: {
     allowedMime: ['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml'],
     maxSize: 5 * 1024 * 1024, // 5 MB
@@ -28,6 +32,18 @@ const PURPOSE_RULES: Record<string, { allowedMime: string[]; maxSize: number }> 
   DOCUMENT_PDF: {
     allowedMime: ['application/pdf'],
     maxSize: 25 * 1024 * 1024, // 25 MB
+  },
+  PROJECT_DRAWING: {
+    allowedMime: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
+    maxSize: 50 * 1024 * 1024, // 50 MB
+  },
+  RFI_ATTACHMENT: {
+    allowedMime: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
+    maxSize: 20 * 1024 * 1024, // 20 MB
+  },
+  SITE_INSTRUCTION_ATTACHMENT: {
+    allowedMime: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
+    maxSize: 20 * 1024 * 1024, // 20 MB
   },
 };
 

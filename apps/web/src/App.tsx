@@ -19,6 +19,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { ExpensesPage } from './pages/ExpensesPage';
 import { PurchaseOrdersPage } from './pages/PurchaseOrdersPage';
+import { VendorsPage } from './pages/VendorsPage';
 
 export const App: React.FC = () => {
   const [auth, setAuth] = useState(authStore.getState());
@@ -58,6 +59,7 @@ export const App: React.FC = () => {
           <Route path="/daily-reports" element={<DailyReportsPage />} />
           <Route path="/dilapidation-reports" element={<DilapidationReportsPage />} />
           <Route path="/clients" element={<ClientsPage />} />
+          <Route path="/vendors" element={<VendorsPage />} />
           <Route path="/users" element={<UsersPage />} />
           <Route path="/settings" element={<CompanySettingsPage />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />

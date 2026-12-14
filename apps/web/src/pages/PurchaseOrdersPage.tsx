@@ -33,6 +33,7 @@ export const PurchaseOrdersPage: React.FC = () => {
   const [selectedPo, setSelectedPo] = useState<any | null>(null);
   const [projects, setProjects] = useState<any[]>([]);
   const [companies, setCompanies] = useState<any[]>([]);
+  const [vendors, setVendors] = useState<any[]>([]);
   const [taxRates, setTaxRates] = useState<any[]>([]);
 
   // Filters
@@ -54,6 +55,7 @@ export const PurchaseOrdersPage: React.FC = () => {
   const [category, setCategory] = useState<string>(ExpenseCategory.MATERIALS);
   const [orderDate, setOrderDate] = useState(today);
   const [expectedDeliveryDate, setExpectedDeliveryDate] = useState('');
+  const [vendorId, setVendorId] = useState('');
   const [vendorName, setVendorName] = useState('');
   const [vendorContact, setVendorContact] = useState('');
   const [vendorAddress, setVendorAddress] = useState('');
@@ -81,15 +83,17 @@ export const PurchaseOrdersPage: React.FC = () => {
 
   const loadLookups = async () => {
     try {
-      const [cRes, pRes, tRes] = await Promise.all([
+      const [cRes, pRes, tRes, vRes] = await Promise.all([
         apiFetch('/companies').catch(() => ({ items: [] })),
         apiFetch('/projects?pageSize=100').catch(() => ({ items: [] })),
         apiFetch('/tax-rates').catch(() => ({ items: [] })),
+        apiFetch('/vendors?isActive=true&pageSize=100').catch(() => ({ items: [] })),
       ]);
       const compItems = cRes.items || [];
       setCompanies(compItems);
       setProjects(pRes.items || []);
       setTaxRates((tRes.items || []).filter((t: any) => t.isActive !== false));
+      setVendors(vRes.items || []);
       if (!companyId && compItems.length > 0) {
         const def = compItems.find((c: any) => c.isDefault) || compItems[0];
         setCompanyId(def.id);
@@ -137,6 +141,7 @@ export const PurchaseOrdersPage: React.FC = () => {
     setCategory(ExpenseCategory.MATERIALS);
     setOrderDate(today);
     setExpectedDeliveryDate('');
+    setVendorId('');
     setVendorName('');
     setVendorContact('');
     setVendorAddress('');
@@ -155,6 +160,7 @@ export const PurchaseOrdersPage: React.FC = () => {
     setCategory(po.category || ExpenseCategory.MATERIALS);
     setOrderDate(po.orderDate || today);
     setExpectedDeliveryDate(po.expectedDeliveryDate || '');
+    setVendorId(po.vendorId || '');
     setVendorName(po.vendorName || '');
     setVendorContact(po.vendorContact || '');
     setVendorAddress(po.vendorAddress || '');
@@ -199,6 +205,7 @@ export const PurchaseOrdersPage: React.FC = () => {
         category,
         orderDate,
         expectedDeliveryDate: expectedDeliveryDate || null,
+        vendorId: vendorId || null,
         vendorName: vendorName.trim(),
         vendorContact: vendorContact.trim() || null,
         vendorAddress: vendorAddress.trim() || null,
@@ -298,6 +305,7 @@ export const PurchaseOrdersPage: React.FC = () => {
           >
             <option value="">All Statuses</option>
             <option value="DRAFT">DRAFT</option>
+            <option value="PENDING_APPROVAL">PENDING APPROVAL</option>
             <option value="ISSUED">ISSUED</option>
             <option value="FULFILLED">FULFILLED</option>
             <option value="CANCELLED">CANCELLED</option>
@@ -389,6 +397,32 @@ export const PurchaseOrdersPage: React.FC = () => {
             </div>
 
             <div className="grid g2" style={{ marginTop: 10 }}>
+              <div>
+                <label>Select Registered Vendor / Subcon</label>
+                <select
+                  value={vendorId}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setVendorId(id);
+                    const found = vendors.find((v) => v.id === id);
+                    if (found) {
+                      setVendorName(found.name);
+                      if (found.contactPerson || found.phone) {
+                        setVendorContact(found.contactPerson || found.phone || '');
+                      }
+                      if (found.address) setVendorAddress(found.address);
+                    }
+                  }}
+                >
+                  <option value="">-- Custom / One-off Vendor --</option>
+                  {vendors.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.code ? `[${v.code}] ` : ''}
+                      {v.name} ({v.type})
+                    </option>
+                  ))}
+                </select>
+              </div>
               <div>
                 <label>Vendor / Supplier Name *</label>
                 <input
@@ -608,6 +642,42 @@ export const PurchaseOrdersPage: React.FC = () => {
                       }
                     >
                       Delete
+                    </button>
+                  </>
+                )}
+                {selectedPo.status === PurchaseOrderStatus.PENDING_APPROVAL && isOwnerOrOffice && (
+                  <>
+                    <button
+                      className="btn pri sm"
+                      onClick={() =>
+                        handleAction(
+                          `/purchase-orders/${selectedPo.id}/approve`,
+                          'POST',
+                          `Approved & Issued ${selectedPo.number}`,
+                        )
+                      }
+                    >
+                      Approve &amp; Issue
+                    </button>
+                    <button
+                      className="btn sm"
+                      onClick={async () => {
+                        const reason = window.prompt('Rejection reason:');
+                        if (!reason) return;
+                        try {
+                          const updated = await apiFetch(`/purchase-orders/${selectedPo.id}/reject`, {
+                            method: 'POST',
+                            body: JSON.stringify({ reason }),
+                          });
+                          setSelectedPo(updated);
+                          setMessage(`Returned ${selectedPo.number} to DRAFT`);
+                          await loadPos();
+                        } catch (err: any) {
+                          setError(err.message);
+                        }
+                      }}
+                    >
+                      Reject
                     </button>
                   </>
                 )}

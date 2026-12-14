@@ -22,6 +22,9 @@ import { InvoicesModule } from './invoices/invoices.module';
 import { ReportsModule } from './reports/reports.module';
 import { ExpensesModule } from './expenses/expenses.module';
 import { PurchaseOrdersModule } from './purchase-orders/purchase-orders.module';
+import { VendorsModule } from './vendors/vendors.module';
+import { ProgrammeModule } from './programme/programme.module';
+import { DocumentControlModule } from './document-control/document-control.module';
 import { HealthController } from './health.controller';
 
 @Module({
@@ -46,6 +49,9 @@ import { HealthController } from './health.controller';
     ReportsModule,
     ExpensesModule,
     PurchaseOrdersModule,
+    VendorsModule,
+    ProgrammeModule,
+    DocumentControlModule,
   ],
   controllers: [HealthController],
   providers: [

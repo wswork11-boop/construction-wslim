@@ -130,7 +130,16 @@ export function getFileContentUrl(fileId: string): string {
 
 export async function apiUploadFile(
   file: File,
-  purpose: 'COMPANY_LOGO' | 'EXPENSE_RECEIPT' | 'DAILY_REPORT_PHOTO' | 'DOCUMENT_PDF',
+  purpose:
+    | 'COMPANY_LOGO'
+    | 'EXPENSE_RECEIPT'
+    | 'DAILY_REPORT_PHOTO'
+    | 'DILAPIDATION_PHOTO'
+    | 'SNAG_PHOTO'
+    | 'PROJECT_DRAWING'
+    | 'RFI_ATTACHMENT'
+    | 'SITE_INSTRUCTION_ATTACHMENT'
+    | 'DOCUMENT_PDF',
 ): Promise<{ fileId: string; fileName: string; mimeType: string; size: number; url: string }> {
   const base64 = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();

@@ -202,3 +202,55 @@ export function formatPurchaseOrderNumber(rawSeqNumber: string, companyCode?: st
   return rawSeqNumber;
 }
 
+export function formatEotNumber(
+  projectCode: string,
+  seqNo: number,
+  companyCode?: string | null,
+): string {
+  const co = companyCode?.trim().toUpperCase();
+  const base = `EOT-${projectCode}-${String(seqNo).padStart(3, '0')}`;
+  return co ? `${co}-${base}` : base;
+}
+
+export function formatSnagNumber(
+  projectCode: string,
+  seqNo: number,
+  companyCode?: string | null,
+): string {
+  const co = companyCode?.trim().toUpperCase();
+  const base = `SNG-${projectCode}-${String(seqNo).padStart(3, '0')}`;
+  return co ? `${co}-${base}` : base;
+}
+
+export function formatDrawingRevisionLabel(revisionNo: number): string {
+  if (!revisionNo || revisionNo <= 0) return 'Rev 0';
+  let n = revisionNo;
+  let letters = '';
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    letters = String.fromCharCode(65 + rem) + letters;
+    n = Math.floor((n - 1) / 26);
+  }
+  return `Rev ${letters}`;
+}
+
+export function formatRfiNumber(
+  projectCode: string,
+  seqNo: number,
+  companyCode?: string | null,
+): string {
+  const co = companyCode?.trim().toUpperCase();
+  const base = `RFI-${projectCode}-${String(seqNo).padStart(3, '0')}`;
+  return co ? `${co}-${base}` : base;
+}
+
+export function formatSiteInstructionNumber(
+  projectCode: string,
+  seqNo: number,
+  companyCode?: string | null,
+): string {
+  const co = companyCode?.trim().toUpperCase();
+  const base = `SI-${projectCode}-${String(seqNo).padStart(3, '0')}`;
+  return co ? `${co}-${base}` : base;
+}
+

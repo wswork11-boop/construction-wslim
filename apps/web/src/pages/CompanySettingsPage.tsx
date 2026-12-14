@@ -73,6 +73,12 @@ export const CompanySettingsPage: React.FC = () => {
           defaultPaymentTermDays: Number(company.defaultPaymentTermDays),
           defaultRetentionPercent: company.defaultRetentionPercent,
           defaultRetentionCapPercent: company.defaultRetentionCapPercent,
+        poApprovalThreshold:
+          company.poApprovalThreshold !== null &&
+          company.poApprovalThreshold !== undefined &&
+          String(company.poApprovalThreshold).trim() !== ''
+            ? String(company.poApprovalThreshold).trim()
+            : null,
         }),
       });
       setCompany(updated);
@@ -418,6 +424,18 @@ export const CompanySettingsPage: React.FC = () => {
                   value={company.defaultRetentionCapPercent}
                   onChange={(e) =>
                     setCompany({ ...company, defaultRetentionCapPercent: e.target.value })
+                  }
+                />
+              </div>
+              <div>
+                <label>PO Approval Threshold (MYR, blank = no gate)</label>
+                <input
+                  className="n"
+                  disabled={!isOwner}
+                  placeholder="e.g. 5000.00"
+                  value={company.poApprovalThreshold ?? ''}
+                  onChange={(e) =>
+                    setCompany({ ...company, poApprovalThreshold: e.target.value })
                   }
                 />
               </div>

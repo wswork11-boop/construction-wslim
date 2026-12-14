@@ -143,6 +143,14 @@ export class InMemoryDatabase {
   expenses: any[] = [];
   purchaseOrders: any[] = [];
   purchaseOrderItems: any[] = [];
+  vendors: any[] = [];
+  projectBudgetLines: any[] = [];
+  projectMilestones: any[] = [];
+  projectEots: any[] = [];
+  projectSnags: any[] = [];
+  projectDrawings: any[] = [];
+  projectRfis: any[] = [];
+  siteInstructions: any[] = [];
 
   private lockPromise: Promise<void> = Promise.resolve();
   private persistFilePath?: string;
@@ -228,6 +236,14 @@ export class InMemoryDatabase {
     this.expenses = [];
     this.purchaseOrders = [];
     this.purchaseOrderItems = [];
+    this.vendors = [];
+    this.projectBudgetLines = [];
+    this.projectMilestones = [];
+    this.projectEots = [];
+    this.projectSnags = [];
+    this.projectDrawings = [];
+    this.projectRfis = [];
+    this.siteInstructions = [];
   }
 
   async runLocked<T>(fn: () => Promise<T>): Promise<T> {
@@ -470,6 +486,44 @@ export class InMemoryDatabase {
             : null,
         }));
       }
+    } else if (tableName === 'projectDrawing') {
+      if (include.uploadedBy) {
+        copy.uploadedBy = this.users.find((u) => u.id === row.uploadedById) || null;
+      }
+      if (include.file) {
+        copy.file = this.files.find((f) => f.id === row.fileId) || null;
+      }
+    } else if (tableName === 'projectRfi') {
+      if (include.createdBy) {
+        copy.createdBy = this.users.find((u) => u.id === row.createdById) || null;
+      }
+    } else if (tableName === 'siteInstruction') {
+      if (include.createdBy) {
+        copy.createdBy = this.users.find((u) => u.id === row.createdById) || null;
+      }
+      if (include.variationOrder) {
+        copy.variationOrder = row.variationOrderId
+          ? this.variationOrders.find((vo) => vo.id === row.variationOrderId) || null
+          : null;
+      }
+    } else if (tableName === 'projectEot') {
+      if (include.createdBy) {
+        copy.createdBy = this.users.find((u) => u.id === row.createdById) || null;
+      }
+    } else if (tableName === 'projectSnag') {
+      if (include.assignedTo) {
+        copy.assignedTo = row.assignedToUserId
+          ? this.users.find((u) => u.id === row.assignedToUserId) || null
+          : null;
+      }
+      if (include.reportedBy) {
+        copy.reportedBy = this.users.find((u) => u.id === row.reportedById) || null;
+      }
+      if (include.closedBy) {
+        copy.closedBy = row.closedById
+          ? this.users.find((u) => u.id === row.closedById) || null
+          : null;
+      }
     } else if (tableName === 'purchaseOrder') {
       if (include.company) {
         copy.company = row.companyId
@@ -494,6 +548,16 @@ export class InMemoryDatabase {
       if (include.createdBy) {
         copy.createdBy = this.users.find((u) => u.id === row.createdById) || null;
       }
+      if (include.approvedBy) {
+        copy.approvedBy = row.approvedById
+          ? this.users.find((u) => u.id === row.approvedById) || null
+          : null;
+      }
+      if (include.vendor) {
+        copy.vendor = row.vendorId
+          ? this.vendors.find((v) => v.id === row.vendorId) || null
+          : null;
+      }
       if (include.items) {
         copy.items = sortRows(
           this.purchaseOrderItems.filter((i) => i.purchaseOrderId === row.id),
@@ -514,6 +578,11 @@ export class InMemoryDatabase {
       if (include.taxRate) {
         copy.taxRate = row.taxRateId
           ? this.taxRates.find((t) => t.id === row.taxRateId) || null
+          : null;
+      }
+      if (include.vendor) {
+        copy.vendor = row.vendorId
+          ? this.vendors.find((v) => v.id === row.vendorId) || null
           : null;
       }
       if (include.receiptFile) {
@@ -753,6 +822,10 @@ export class InMemoryDatabase {
           defaultPaymentTermDays: d.defaultPaymentTermDays ?? 30,
           defaultRetentionPercent: toDecimal(d.defaultRetentionPercent ?? 10),
           defaultRetentionCapPercent: toDecimal(d.defaultRetentionCapPercent ?? 5),
+          poApprovalThreshold:
+            d.poApprovalThreshold !== null && d.poApprovalThreshold !== undefined
+              ? toDecimal(d.poApprovalThreshold)
+              : null,
           isDefault: d.isDefault ?? false,
           isActive: d.isActive ?? true,
           createdAt: d.createdAt ?? now(),
@@ -1355,6 +1428,7 @@ export class InMemoryDatabase {
           category: d.category,
           status: d.status ?? 'UNPAID',
           expenseDate: toDate(d.expenseDate),
+          vendorId: d.vendorId ?? null,
           vendorName: d.vendorName,
           billReference: d.billReference ?? null,
           description: d.description,
@@ -1388,6 +1462,7 @@ export class InMemoryDatabase {
           status: d.status ?? 'DRAFT',
           orderDate: toDate(d.orderDate),
           expectedDeliveryDate: d.expectedDeliveryDate ? toDate(d.expectedDeliveryDate) : null,
+          vendorId: d.vendorId ?? null,
           vendorName: d.vendorName,
           vendorContact: d.vendorContact ?? null,
           vendorAddress: d.vendorAddress ?? null,
@@ -1399,6 +1474,9 @@ export class InMemoryDatabase {
           total: toDecimal(d.total ?? 0),
           notes: d.notes ?? null,
           expenseId: d.expenseId ?? null,
+          approvedById: d.approvedById ?? null,
+          approvedAt: d.approvedAt ? toDate(d.approvedAt) : null,
+          rejectionReason: d.rejectionReason ?? null,
           createdById: d.createdById,
           createdAt: d.createdAt ?? now(),
           updatedAt: d.updatedAt ?? now(),
@@ -1422,6 +1500,178 @@ export class InMemoryDatabase {
           quantity: toDecimal(d.quantity ?? 1),
           unitPrice: toDecimal(d.unitPrice ?? 0),
           amount: toDecimal(d.amount ?? 0),
+          createdAt: d.createdAt ?? now(),
+          updatedAt: d.updatedAt ?? now(),
+        }),
+      ),
+      vendor: this.createModelDelegate(
+        'vendor',
+        () => db.vendors,
+        (r) => (db.vendors = r),
+        (d) => ({
+          id: d.id ?? uuidv7(),
+          code: d.code ?? null,
+          name: d.name,
+          type: d.type ?? 'SUPPLIER',
+          registrationNo: d.registrationNo ?? null,
+          tin: d.tin ?? null,
+          sstNo: d.sstNo ?? null,
+          contactPerson: d.contactPerson ?? null,
+          phone: d.phone ?? null,
+          email: d.email ?? null,
+          address: d.address ?? null,
+          bankDetails: d.bankDetails ?? null,
+          defaultPaymentTermDays: Number(d.defaultPaymentTermDays ?? 30),
+          isActive: d.isActive ?? true,
+          createdAt: d.createdAt ?? now(),
+          updatedAt: d.updatedAt ?? now(),
+        }),
+      ),
+      projectBudgetLine: this.createModelDelegate(
+        'projectBudgetLine',
+        () => db.projectBudgetLines,
+        (r) => (db.projectBudgetLines = r),
+        (d) => ({
+          id: d.id ?? uuidv7(),
+          projectId: d.projectId,
+          category: d.category,
+          budgetAmount: toDecimal(d.budgetAmount ?? 0),
+          notes: d.notes ?? null,
+          createdAt: d.createdAt ?? now(),
+          updatedAt: d.updatedAt ?? now(),
+        }),
+      ),
+      projectMilestone: this.createModelDelegate(
+        'projectMilestone',
+        () => db.projectMilestones,
+        (r) => (db.projectMilestones = r),
+        (d) => ({
+          id: d.id ?? uuidv7(),
+          projectId: d.projectId,
+          sortOrder: Number(d.sortOrder ?? 0),
+          name: d.name,
+          plannedStart: toDate(d.plannedStart),
+          plannedEnd: toDate(d.plannedEnd),
+          actualStart: d.actualStart ? toDate(d.actualStart) : null,
+          actualEnd: d.actualEnd ? toDate(d.actualEnd) : null,
+          weightPercent: toDecimal(d.weightPercent ?? 0),
+          progressPercent: toDecimal(d.progressPercent ?? 0),
+          status: d.status ?? 'NOT_STARTED',
+          notes: d.notes ?? null,
+          createdAt: d.createdAt ?? now(),
+          updatedAt: d.updatedAt ?? now(),
+        }),
+      ),
+      projectEot: this.createModelDelegate(
+        'projectEot',
+        () => db.projectEots,
+        (r) => (db.projectEots = r),
+        (d) => ({
+          id: d.id ?? uuidv7(),
+          number: d.number,
+          projectId: d.projectId,
+          title: d.title,
+          reason: d.reason,
+          requestedDays: Number(d.requestedDays ?? 0),
+          approvedDays: Number(d.approvedDays ?? 0),
+          status: d.status ?? 'DRAFT',
+          submittedDate: d.submittedDate ? toDate(d.submittedDate) : null,
+          approvedDate: d.approvedDate ? toDate(d.approvedDate) : null,
+          createdById: d.createdById,
+          createdAt: d.createdAt ?? now(),
+          updatedAt: d.updatedAt ?? now(),
+        }),
+      ),
+      projectSnag: this.createModelDelegate(
+        'projectSnag',
+        () => db.projectSnags,
+        (r) => (db.projectSnags = r),
+        (d) => ({
+          id: d.id ?? uuidv7(),
+          number: d.number,
+          projectId: d.projectId,
+          title: d.title,
+          description: d.description ?? null,
+          location: d.location,
+          trade: d.trade ?? null,
+          priority: d.priority ?? 'MEDIUM',
+          status: d.status ?? 'OPEN',
+          assignedToUserId: d.assignedToUserId ?? null,
+          assignedSubcontractor: d.assignedSubcontractor ?? null,
+          dueDate: d.dueDate ? toDate(d.dueDate) : null,
+          beforePhotoFileId: d.beforePhotoFileId ?? null,
+          afterPhotoFileId: d.afterPhotoFileId ?? null,
+          rectificationNotes: d.rectificationNotes ?? null,
+          reportedById: d.reportedById,
+          closedById: d.closedById ?? null,
+          closedAt: d.closedAt ? toDate(d.closedAt) : null,
+          createdAt: d.createdAt ?? now(),
+          updatedAt: d.updatedAt ?? now(),
+        }),
+      ),
+      projectDrawing: this.createModelDelegate(
+        'projectDrawing',
+        () => db.projectDrawings,
+        (r) => (db.projectDrawings = r),
+        (d) => ({
+          id: d.id ?? uuidv7(),
+          projectId: d.projectId,
+          rootId: d.rootId ?? d.id ?? null,
+          drawingNumber: d.drawingNumber,
+          title: d.title,
+          discipline: d.discipline ?? 'ARCHITECTURAL',
+          revisionNo: Number(d.revisionNo ?? 0),
+          revisionLabel: d.revisionLabel ?? 'Rev 0',
+          status: d.status ?? 'FOR_CONSTRUCTION',
+          issueDate: toDate(d.issueDate),
+          fileId: d.fileId,
+          notes: d.notes ?? null,
+          uploadedById: d.uploadedById,
+          createdAt: d.createdAt ?? now(),
+          updatedAt: d.updatedAt ?? now(),
+        }),
+      ),
+      projectRfi: this.createModelDelegate(
+        'projectRfi',
+        () => db.projectRfis,
+        (r) => (db.projectRfis = r),
+        (d) => ({
+          id: d.id ?? uuidv7(),
+          number: d.number,
+          projectId: d.projectId,
+          subject: d.subject,
+          question: d.question,
+          raisedTo: d.raisedTo,
+          status: d.status ?? 'OPEN',
+          dueDate: d.dueDate ? toDate(d.dueDate) : null,
+          response: d.response ?? null,
+          respondedAt: d.respondedAt ? toDate(d.respondedAt) : null,
+          attachmentFileId: d.attachmentFileId ?? null,
+          createdById: d.createdById,
+          createdAt: d.createdAt ?? now(),
+          updatedAt: d.updatedAt ?? now(),
+        }),
+      ),
+      siteInstruction: this.createModelDelegate(
+        'siteInstruction',
+        () => db.siteInstructions,
+        (r) => (db.siteInstructions = r),
+        (d) => ({
+          id: d.id ?? uuidv7(),
+          number: d.number,
+          projectId: d.projectId,
+          instructionType: d.instructionType ?? 'AI',
+          referenceNo: d.referenceNo ?? null,
+          subject: d.subject,
+          description: d.description,
+          issuedBy: d.issuedBy,
+          issuedDate: toDate(d.issuedDate),
+          hasCostImpact: Boolean(d.hasCostImpact ?? false),
+          hasTimeImpact: Boolean(d.hasTimeImpact ?? false),
+          status: d.status ?? 'OPEN',
+          variationOrderId: d.variationOrderId ?? null,
+          attachmentFileId: d.attachmentFileId ?? null,
+          createdById: d.createdById,
           createdAt: d.createdAt ?? now(),
           updatedAt: d.updatedAt ?? now(),
         }),

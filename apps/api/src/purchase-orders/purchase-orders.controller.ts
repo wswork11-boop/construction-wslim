@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
+  PoRejectSchema,
   PurchaseOrderInputSchema,
   PurchaseOrderListQuerySchema,
   Role,
@@ -69,6 +70,32 @@ export class PurchaseOrdersController {
   @HttpCode(HttpStatus.OK)
   async issue(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.purchaseOrdersService.issue(user, id);
+  }
+
+  @Post('purchase-orders/:id/submit-approval')
+  @Roles(Role.OWNER, Role.OFFICE, Role.PROJECT_MANAGER)
+  @HttpCode(HttpStatus.OK)
+  async submitForApproval(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.purchaseOrdersService.submitForApproval(user, id);
+  }
+
+  @Post('purchase-orders/:id/approve')
+  @Roles(Role.OWNER, Role.OFFICE)
+  @HttpCode(HttpStatus.OK)
+  async approve(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.purchaseOrdersService.approve(user, id);
+  }
+
+  @Post('purchase-orders/:id/reject')
+  @Roles(Role.OWNER, Role.OFFICE)
+  @HttpCode(HttpStatus.OK)
+  async reject(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    const dto = parseWithZod(PoRejectSchema, body);
+    return this.purchaseOrdersService.reject(user, id, dto);
   }
 
   @Post('purchase-orders/:id/cancel')

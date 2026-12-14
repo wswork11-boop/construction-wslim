@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   CompanyCreate,
   CompanyUpdate,
+  formatMoney,
   formatPercent,
   PaginationQuery,
   TaxRateCreate,
@@ -39,6 +40,10 @@ export class CompanyService {
       defaultPaymentTermDays: company.defaultPaymentTermDays,
       defaultRetentionPercent: formatPercent(company.defaultRetentionPercent),
       defaultRetentionCapPercent: formatPercent(company.defaultRetentionCapPercent),
+      poApprovalThreshold:
+        company.poApprovalThreshold !== null && company.poApprovalThreshold !== undefined
+          ? formatMoney(company.poApprovalThreshold)
+          : null,
       isDefault: Boolean(company.isDefault || company.singleton),
       isActive: company.isActive ?? true,
       createdAt:
@@ -164,6 +169,7 @@ export class CompanyService {
           defaultPaymentTermDays: dto.defaultPaymentTermDays ?? 30,
           defaultRetentionPercent: dto.defaultRetentionPercent ?? '10.00',
           defaultRetentionCapPercent: dto.defaultRetentionCapPercent ?? '5.00',
+          poApprovalThreshold: dto.poApprovalThreshold ?? null,
           isDefault: dto.isDefault ?? false,
           isActive: true,
         },
@@ -235,6 +241,9 @@ export class CompanyService {
           : {}),
         ...(dto.defaultRetentionCapPercent !== undefined
           ? { defaultRetentionCapPercent: dto.defaultRetentionCapPercent }
+          : {}),
+        ...(dto.poApprovalThreshold !== undefined
+          ? { poApprovalThreshold: dto.poApprovalThreshold }
           : {}),
         ...(dto.isDefault !== undefined ? { isDefault: dto.isDefault } : {}),
         ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),

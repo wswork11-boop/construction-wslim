@@ -3,15 +3,25 @@ import {
   DailyReportStatusSchema,
   DilapidationConditionSchema,
   DilapidationStatusSchema,
+  DrawingDisciplineSchema,
+  DrawingStatusSchema,
+  EotStatusSchema,
   ExpenseCategorySchema,
   ExpenseStatusSchema,
   InvoiceStatusSchema,
   InvoiceTypeSchema,
+  MilestoneStatusSchema,
   ProjectStatusSchema,
   PurchaseOrderStatusSchema,
   QuotationStatusSchema,
+  RfiStatusSchema,
   RoleSchema,
+  SiteInstructionStatusSchema,
+  SiteInstructionTypeSchema,
+  SnagPrioritySchema,
+  SnagStatusSchema,
   VariationStatusSchema,
+  VendorTypeSchema,
   WeatherSchema,
 } from './enums';
 import {
@@ -123,6 +133,7 @@ export const CompanyCreateSchema = z.object({
   defaultPaymentTermDays: z.number().int().min(0).default(30),
   defaultRetentionPercent: PercentSchema.optional(),
   defaultRetentionCapPercent: PercentSchema.optional(),
+  poApprovalThreshold: NonNegativeMoneySchema.nullable().optional(),
   isDefault: z.boolean().optional(),
 });
 export type CompanyCreate = z.infer<typeof CompanyCreateSchema>;
@@ -143,6 +154,7 @@ export const CompanyUpdateSchema = z
     defaultPaymentTermDays: z.number().int().min(0).optional(),
     defaultRetentionPercent: PercentSchema.optional(),
     defaultRetentionCapPercent: PercentSchema.optional(),
+    poApprovalThreshold: NonNegativeMoneySchema.nullable().optional(),
     isDefault: z.boolean().optional(),
     isActive: z.boolean().optional(),
   })
@@ -604,7 +616,8 @@ export const ExpenseCreateSchema = z.object({
   category: ExpenseCategorySchema,
   status: z.enum(['UNPAID', 'PAID', 'REIMBURSED']).default('UNPAID'),
   expenseDate: DateStringSchema,
-  vendorName: z.string().min(1).max(200),
+  vendorId: z.string().uuid().nullable().optional(),
+  vendorName: z.string().max(200).optional().default(''),
   billReference: z.string().max(100).nullable().optional(),
   description: z.string().min(1).max(2000),
   amount: PositiveMoneySchema,
@@ -622,7 +635,8 @@ export const ExpenseUpdateSchema = z.object({
   companyId: z.string().uuid().nullable().optional(),
   category: ExpenseCategorySchema,
   expenseDate: DateStringSchema,
-  vendorName: z.string().min(1).max(200),
+  vendorId: z.string().uuid().nullable().optional(),
+  vendorName: z.string().max(200).optional().default(''),
   billReference: z.string().max(100).nullable().optional(),
   description: z.string().min(1).max(2000),
   amount: PositiveMoneySchema,
@@ -704,7 +718,8 @@ export const PurchaseOrderInputSchema = z.object({
   category: ExpenseCategorySchema.default('MATERIALS'),
   orderDate: DateStringSchema.optional(),
   expectedDeliveryDate: DateStringSchema.nullable().optional(),
-  vendorName: z.string().min(1).max(200),
+  vendorId: z.string().uuid().nullable().optional(),
+  vendorName: z.string().max(200).optional().default(''),
   vendorContact: z.string().max(150).nullable().optional(),
   vendorAddress: z.string().max(500).nullable().optional(),
   deliveryAddress: z.string().max(500).nullable().optional(),
@@ -722,5 +737,159 @@ export const PurchaseOrderListQuerySchema = PaginationQuerySchema.extend({
   from: DateStringSchema.optional(),
   to: DateStringSchema.optional(),
 });
+
+// ---------------------------------------------------------------------------
+// Vendors, Cost Control & PO Approval (Spec 11)
+// ---------------------------------------------------------------------------
+
+export const VendorInputSchema = z.object({
+  code: z.string().max(20).nullable().optional(),
+  name: z.string().min(1).max(200),
+  type: VendorTypeSchema.default('SUPPLIER'),
+  registrationNo: z.string().max(50).nullable().optional(),
+  tin: z.string().max(50).nullable().optional(),
+  sstNo: z.string().max(50).nullable().optional(),
+  contactPerson: z.string().max(150).nullable().optional(),
+  phone: z.string().max(50).nullable().optional(),
+  email: z.string().email().nullable().optional().or(z.literal('')),
+  address: z.string().max(500).nullable().optional(),
+  bankDetails: z.string().max(500).nullable().optional(),
+  defaultPaymentTermDays: z.number().int().min(0).max(365).default(30),
+  isActive: z.boolean().optional().default(true),
+});
+export type VendorInput = z.infer<typeof VendorInputSchema>;
+
+export const VendorListQuerySchema = PaginationQuerySchema.extend({
+  type: VendorTypeSchema.optional(),
+  isActive: z
+    .union([z.boolean(), z.enum(['true', 'false'])])
+    .transform((v) => (typeof v === 'boolean' ? v : v === 'true'))
+    .optional(),
+});
+
+export const PoRejectSchema = z.object({
+  reason: z.string().min(1).max(1000),
+});
+export type PoReject = z.infer<typeof PoRejectSchema>;
+
+export const ProjectBudgetLineInputSchema = z.object({
+  category: ExpenseCategorySchema,
+  budgetAmount: NonNegativeMoneySchema,
+  notes: z.string().max(500).nullable().optional(),
+});
+export type ProjectBudgetLineInput = z.infer<typeof ProjectBudgetLineInputSchema>;
+
+export const ProjectBudgetInputSchema = z.object({
+  lines: z.array(ProjectBudgetLineInputSchema),
+});
+export type ProjectBudgetInput = z.infer<typeof ProjectBudgetInputSchema>;
+
+// ---------------------------------------------------------------------------
+// Work Programme (Milestones & EOT) & Snags (Spec 12)
+// ---------------------------------------------------------------------------
+
+export const MilestoneInputSchema = z.object({
+  sortOrder: z.number().int().min(0).optional().default(0),
+  name: z.string().min(1).max(200),
+  plannedStart: DateStringSchema,
+  plannedEnd: DateStringSchema,
+  actualStart: DateStringSchema.nullable().optional(),
+  actualEnd: DateStringSchema.nullable().optional(),
+  weightPercent: PercentSchema.optional().default('0.00'),
+  progressPercent: PercentSchema.optional().default('0.00'),
+  status: MilestoneStatusSchema.optional().default('NOT_STARTED'),
+  notes: z.string().max(2000).nullable().optional(),
+});
+export type MilestoneInput = z.infer<typeof MilestoneInputSchema>;
+
+export const EotInputSchema = z.object({
+  title: z.string().min(1).max(200),
+  reason: z.string().min(1).max(2000),
+  requestedDays: z.number().int().min(1).max(3650),
+  approvedDays: z.number().int().min(0).max(3650).optional().default(0),
+  status: EotStatusSchema.optional().default('DRAFT'),
+  submittedDate: DateStringSchema.nullable().optional(),
+  approvedDate: DateStringSchema.nullable().optional(),
+});
+export type EotInput = z.infer<typeof EotInputSchema>;
+
+export const SnagInputSchema = z.object({
+  title: z.string().min(1).max(200),
+  description: z.string().max(2000).nullable().optional(),
+  location: z.string().min(1).max(200),
+  trade: z.string().max(100).nullable().optional(),
+  priority: SnagPrioritySchema.optional().default('MEDIUM'),
+  status: SnagStatusSchema.optional().default('OPEN'),
+  assignedToUserId: z.string().uuid().nullable().optional(),
+  assignedSubcontractor: z.string().max(200).nullable().optional(),
+  dueDate: DateStringSchema.nullable().optional(),
+  beforePhotoFileId: z.string().uuid().nullable().optional(),
+  afterPhotoFileId: z.string().uuid().nullable().optional(),
+  rectificationNotes: z.string().max(2000).nullable().optional(),
+});
+export type SnagInput = z.infer<typeof SnagInputSchema>;
+
+export const SnagListQuerySchema = z.object({
+  status: SnagStatusSchema.optional(),
+  priority: SnagPrioritySchema.optional(),
+});
+
+// ---------------------------------------------------------------------------
+// Document Control: Drawings, RFIs & Site Instructions (Spec 13)
+// ---------------------------------------------------------------------------
+
+export const DrawingInputSchema = z.object({
+  drawingNumber: z.string().min(1).max(100),
+  title: z.string().min(1).max(300),
+  discipline: DrawingDisciplineSchema.default('ARCHITECTURAL'),
+  status: DrawingStatusSchema.optional().default('FOR_CONSTRUCTION'),
+  issueDate: DateStringSchema.optional(),
+  fileId: z.string().uuid(),
+  notes: z.string().max(2000).nullable().optional(),
+});
+export type DrawingInput = z.infer<typeof DrawingInputSchema>;
+
+export const DrawingReviseInputSchema = z.object({
+  title: z.string().min(1).max(300).optional(),
+  status: DrawingStatusSchema.optional().default('FOR_CONSTRUCTION'),
+  issueDate: DateStringSchema.optional(),
+  fileId: z.string().uuid(),
+  notes: z.string().max(2000).nullable().optional(),
+});
+export type DrawingReviseInput = z.infer<typeof DrawingReviseInputSchema>;
+
+export const DrawingListQuerySchema = z.object({
+  discipline: DrawingDisciplineSchema.optional(),
+  includeSuperseded: z
+    .union([z.boolean(), z.enum(['true', 'false'])])
+    .transform((v) => (typeof v === 'boolean' ? v : v === 'true'))
+    .optional(),
+});
+
+export const RfiInputSchema = z.object({
+  subject: z.string().min(1).max(300),
+  question: z.string().min(1).max(4000),
+  raisedTo: z.string().min(1).max(200),
+  status: RfiStatusSchema.optional().default('OPEN'),
+  dueDate: DateStringSchema.nullable().optional(),
+  response: z.string().max(4000).nullable().optional(),
+  attachmentFileId: z.string().uuid().nullable().optional(),
+});
+export type RfiInput = z.infer<typeof RfiInputSchema>;
+
+export const SiteInstructionInputSchema = z.object({
+  instructionType: SiteInstructionTypeSchema.default('AI'),
+  referenceNo: z.string().max(100).nullable().optional(),
+  subject: z.string().min(1).max(300),
+  description: z.string().min(1).max(4000),
+  issuedBy: z.string().min(1).max(200),
+  issuedDate: DateStringSchema.optional(),
+  hasCostImpact: z.boolean().optional().default(false),
+  hasTimeImpact: z.boolean().optional().default(false),
+  status: SiteInstructionStatusSchema.optional().default('OPEN'),
+  variationOrderId: z.string().uuid().nullable().optional(),
+  attachmentFileId: z.string().uuid().nullable().optional(),
+});
+export type SiteInstructionInput = z.infer<typeof SiteInstructionInputSchema>;
 
 export { QuantitySchema };
