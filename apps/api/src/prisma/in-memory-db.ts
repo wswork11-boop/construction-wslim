@@ -892,6 +892,7 @@ export class InMemoryDatabase {
           contractQuoteRef: d.contractQuoteRef ?? null,
           poNumber: d.poNumber ?? null,
           siteAddress: d.siteAddress ?? null,
+          remarks: d.remarks ?? null,
           status: d.status ?? 'DRAFT',
           startDate: d.startDate ? toDate(d.startDate) : null,
           endDate: d.endDate ? toDate(d.endDate) : null,

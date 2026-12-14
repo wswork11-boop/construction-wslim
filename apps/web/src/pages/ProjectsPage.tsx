@@ -25,6 +25,7 @@ export const ProjectsPage: React.FC = () => {
   const [clientId, setClientId] = useState('');
   const [companyId, setCompanyId] = useState('');
   const [siteAddress, setSiteAddress] = useState('');
+  const [remarks, setRemarks] = useState('');
   const [status, setStatus] = useState<ProjectStatus>(ProjectStatus.ACTIVE);
   const [error, setError] = useState<string | null>(null);
 
@@ -78,6 +79,7 @@ export const ProjectsPage: React.FC = () => {
           clientId,
           companyId: companyId || null,
           siteAddress: siteAddress || null,
+          remarks: remarks.trim() || null,
           status,
         }),
       });
@@ -85,6 +87,7 @@ export const ProjectsPage: React.FC = () => {
       setCode('');
       setName('');
       setSiteAddress('');
+      setRemarks('');
       await loadData();
     } catch (err: any) {
       setError(err.message);
@@ -191,6 +194,15 @@ export const ProjectsPage: React.FC = () => {
             <div>
               <label>Site address</label>
               <input value={siteAddress} onChange={(e) => setSiteAddress(e.target.value)} />
+            </div>
+            <div>
+              <label>Remarks</label>
+              <textarea
+                rows={2}
+                value={remarks}
+                onChange={(e) => setRemarks(e.target.value)}
+                placeholder="Key project notes, site constraints, client instructions..."
+              />
             </div>
             <div>
               <label>Status</label>

@@ -70,6 +70,7 @@ export class ProjectsService {
       contractQuoteRef: project.contractQuoteRef ?? null,
       poNumber: project.poNumber ?? null,
       siteAddress: project.siteAddress ?? null,
+      remarks: project.remarks ?? null,
       status: project.status,
       startDate: formatDateOnly(project.startDate),
       endDate: formatDateOnly(project.endDate),
@@ -206,6 +207,7 @@ export class ProjectsService {
           companyId: dto.companyId ?? company.id,
           poNumber: dto.poNumber ?? null,
           siteAddress: dto.siteAddress ?? null,
+          remarks: dto.remarks?.trim() || null,
           status: dto.status ?? 'DRAFT',
           startDate: dto.startDate ? new Date(dto.startDate) : null,
           endDate: dto.endDate ? new Date(dto.endDate) : null,
@@ -264,6 +266,7 @@ export class ProjectsService {
           ...(dto.companyId !== undefined ? { companyId: dto.companyId } : {}),
           ...(dto.poNumber !== undefined ? { poNumber: dto.poNumber } : {}),
           ...(dto.siteAddress !== undefined ? { siteAddress: dto.siteAddress } : {}),
+          ...(dto.remarks !== undefined ? { remarks: dto.remarks?.trim() || null } : {}),
           ...(dto.status !== undefined ? { status: dto.status } : {}),
           ...(dto.startDate !== undefined
             ? { startDate: dto.startDate ? new Date(dto.startDate) : null }

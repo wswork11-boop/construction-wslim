@@ -374,6 +374,7 @@ model Project {
   contractQuoteRef       String?
   poNumber               String?
   siteAddress            String?
+  remarks                String?
   status                 ProjectStatus @default(DRAFT)
   startDate              DateTime?     @db.Date
   endDate                DateTime?     @db.Date

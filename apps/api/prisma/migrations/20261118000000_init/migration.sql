@@ -1443,6 +1443,8 @@ ALTER TABLE "SiteInstruction" ADD CONSTRAINT "SiteInstruction_variationOrderId_f
 ALTER TABLE "SiteInstruction" ADD CONSTRAINT "SiteInstruction_attachmentFileId_fkey" FOREIGN KEY ("attachmentFileId") REFERENCES "File"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 ALTER TABLE "SiteInstruction" ADD CONSTRAINT "SiteInstruction_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
+ALTER TABLE "Project" ADD COLUMN IF NOT EXISTS "remarks" TEXT;
+
 
 
 

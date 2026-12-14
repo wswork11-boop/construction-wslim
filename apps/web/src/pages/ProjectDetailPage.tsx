@@ -66,6 +66,8 @@ export const ProjectDetailPage: React.FC = () => {
   // Retention release
   const [retAmount, setRetAmount] = useState('');
   const [selectedPrIdForClaim, setSelectedPrIdForClaim] = useState('');
+  const [remarksDraft, setRemarksDraft] = useState('');
+  const [savingRemarks, setSavingRemarks] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
 
@@ -74,6 +76,7 @@ export const ProjectDetailPage: React.FC = () => {
     try {
       const p = await apiFetch(`/projects/${id}`);
       setProject(p);
+      setRemarksDraft(p.remarks || '');
       setSelectedUserIds((p.members || []).map((m: any) => m.userId));
 
       if (!isSiteStaff) {
@@ -325,6 +328,48 @@ export const ProjectDetailPage: React.FC = () => {
 
       {tab === 'overview' && (
         <div>
+          <div className="card" style={{ marginBottom: 12 }}>
+            <div className="top" style={{ marginBottom: 8 }}>
+              <h2 style={{ margin: 0 }}>Project Remarks</h2>
+              <span className="sp" />
+              {(user?.role === Role.OWNER || user?.role === Role.OFFICE) && (
+                <button
+                  className="btn pri sm"
+                  disabled={savingRemarks}
+                  onClick={async () => {
+                    setSavingRemarks(true);
+                    setError(null);
+                    try {
+                      const updated = await apiFetch(`/projects/${project.id}`, {
+                        method: 'PATCH',
+                        body: JSON.stringify({ remarks: remarksDraft.trim() || null }),
+                      });
+                      setProject(updated);
+                      setRemarksDraft(updated.remarks || '');
+                    } catch (err: any) {
+                      setError(err.message);
+                    } finally {
+                      setSavingRemarks(false);
+                    }
+                  }}
+                >
+                  {savingRemarks ? 'Saving...' : 'Save Remarks'}
+                </button>
+              )}
+            </div>
+            {user?.role === Role.OWNER || user?.role === Role.OFFICE ? (
+              <textarea
+                rows={3}
+                value={remarksDraft}
+                onChange={(e) => setRemarksDraft(e.target.value)}
+                placeholder="Add project remarks, site access notes, special client terms..."
+              />
+            ) : (
+              <p className={project.remarks ? '' : 'muted'} style={{ margin: 0, whiteSpace: 'pre-wrap' }}>
+                {project.remarks || 'No remarks recorded for this project.'}
+              </p>
+            )}
+          </div>
           <div className="grid g4">
             {!isSiteStaff && (
               <>
