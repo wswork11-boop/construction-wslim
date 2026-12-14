@@ -286,6 +286,9 @@ export const Layout: React.FC = () => {
                 Payments
               </NavLink>
             )}
+            <NavLink to="/purchase-orders" className={({ isActive }) => (isActive ? 'on' : '')}>
+              Purchase Orders
+            </NavLink>
             <NavLink to="/expenses" className={({ isActive }) => (isActive ? 'on' : '')}>
               Expenses &amp; Purchases
             </NavLink>

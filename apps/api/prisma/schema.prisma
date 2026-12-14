@@ -123,6 +123,13 @@ enum DilapidationStatus {
   FINAL
 }
 
+enum PurchaseOrderStatus {
+  DRAFT
+  ISSUED
+  FULFILLED
+  CANCELLED
+}
+
 // ---------------------------------------------------------------------------
 // Spec 01 - Foundation
 // ---------------------------------------------------------------------------
@@ -159,6 +166,7 @@ model User {
   inspectionReportsCreated   InspectionReport[]
   dilapidationReportsCreated DilapidationReport[]
   expensesCreated            Expense[]
+  purchaseOrdersCreated      PurchaseOrder[]
 }
 
 model RefreshToken {
@@ -213,6 +221,7 @@ model Company {
   quotations      Quotation[]
   invoices        Invoice[]
   expenses        Expense[]
+  purchaseOrders  PurchaseOrder[]
   users           User[]
   userMemberships UserCompany[]
 }
@@ -242,6 +251,7 @@ model TaxRate {
 
   quotationItems QuotationItem[]
   expenses       Expense[]
+  purchaseOrders PurchaseOrder[]
 }
 
 model DocumentSequence {
@@ -310,6 +320,7 @@ model Project {
   inspectionReports   InspectionReport[]
   dilapidationReports DilapidationReport[]
   expenses            Expense[]
+  purchaseOrders      PurchaseOrder[]
 
   @@index([clientId])
   @@index([status])
@@ -945,8 +956,9 @@ model Expense {
   company     Company? @relation(fields: [companyId], references: [id])
   project     Project? @relation(fields: [projectId], references: [id])
   taxRate     TaxRate? @relation(fields: [taxRateId], references: [id])
-  receiptFile File?    @relation(fields: [receiptFileId], references: [id])
-  createdBy   User     @relation(fields: [createdById], references: [id])
+  receiptFile    File?           @relation(fields: [receiptFileId], references: [id])
+  createdBy      User            @relation(fields: [createdById], references: [id])
+  purchaseOrders PurchaseOrder[]
 
   @@index([projectId, expenseDate])
   @@index([status, expenseDate])
@@ -1001,6 +1013,64 @@ model DilapidationItem {
 
   @@index([dilapidationReportId, sortOrder])
   @@index([photoFileId])
+}
+
+// ---------------------------------------------------------------------------
+// Spec 10 - Purchase Orders
+// ---------------------------------------------------------------------------
+
+model PurchaseOrder {
+  id                   String              @id @default(uuid(7)) @db.Uuid
+  number               String              @unique
+  companyId            String?             @db.Uuid
+  projectId            String?             @db.Uuid
+  category             ExpenseCategory     @default(MATERIALS)
+  status               PurchaseOrderStatus @default(DRAFT)
+  orderDate            DateTime            @db.Date
+  expectedDeliveryDate DateTime?           @db.Date
+  vendorName           String
+  vendorContact        String?
+  vendorAddress        String?
+  deliveryAddress      String?
+  subtotal             Decimal             @default(0) @db.Decimal(14, 2)
+  taxRateId            String?             @db.Uuid
+  taxPercent           Decimal             @default(0) @db.Decimal(5, 2)
+  taxAmount            Decimal             @default(0) @db.Decimal(14, 2)
+  total                Decimal             @default(0) @db.Decimal(14, 2)
+  notes                String?
+  expenseId            String?             @db.Uuid
+  createdById          String              @db.Uuid
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+
+  company   Company?            @relation(fields: [companyId], references: [id])
+  project   Project?            @relation(fields: [projectId], references: [id])
+  taxRate   TaxRate?            @relation(fields: [taxRateId], references: [id])
+  expense   Expense?            @relation(fields: [expenseId], references: [id])
+  createdBy User                @relation(fields: [createdById], references: [id])
+  items     PurchaseOrderItem[]
+
+  @@index([companyId, orderDate])
+  @@index([projectId, orderDate])
+  @@index([status, orderDate])
+  @@index([createdById])
+}
+
+model PurchaseOrderItem {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  purchaseOrderId String   @db.Uuid
+  sortOrder       Int      @default(0)
+  description     String
+  unit            String?
+  quantity        Decimal  @default(1) @db.Decimal(14, 3)
+  unitPrice       Decimal  @default(0) @db.Decimal(14, 2)
+  amount          Decimal  @default(0) @db.Decimal(14, 2)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+
+  @@index([purchaseOrderId, sortOrder])
 }
 
 

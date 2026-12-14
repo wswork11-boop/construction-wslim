@@ -141,6 +141,8 @@ export class InMemoryDatabase {
   dilapidationReports: any[] = [];
   dilapidationItems: any[] = [];
   expenses: any[] = [];
+  purchaseOrders: any[] = [];
+  purchaseOrderItems: any[] = [];
 
   private lockPromise: Promise<void> = Promise.resolve();
   private persistFilePath?: string;
@@ -224,6 +226,8 @@ export class InMemoryDatabase {
     this.dilapidationReports = [];
     this.dilapidationItems = [];
     this.expenses = [];
+    this.purchaseOrders = [];
+    this.purchaseOrderItems = [];
   }
 
   async runLocked<T>(fn: () => Promise<T>): Promise<T> {
@@ -465,6 +469,36 @@ export class InMemoryDatabase {
             ? this.files.find((f) => f.id === i.photoFileId) || null
             : null,
         }));
+      }
+    } else if (tableName === 'purchaseOrder') {
+      if (include.company) {
+        copy.company = row.companyId
+          ? this.companies.find((c) => c.id === row.companyId) || null
+          : null;
+      }
+      if (include.project) {
+        copy.project = row.projectId
+          ? this.projects.find((p) => p.id === row.projectId) || null
+          : null;
+      }
+      if (include.taxRate) {
+        copy.taxRate = row.taxRateId
+          ? this.taxRates.find((t) => t.id === row.taxRateId) || null
+          : null;
+      }
+      if (include.expense) {
+        copy.expense = row.expenseId
+          ? this.expenses.find((e) => e.id === row.expenseId) || null
+          : null;
+      }
+      if (include.createdBy) {
+        copy.createdBy = this.users.find((u) => u.id === row.createdById) || null;
+      }
+      if (include.items) {
+        copy.items = sortRows(
+          this.purchaseOrderItems.filter((i) => i.purchaseOrderId === row.id),
+          { sortOrder: 'asc' },
+        );
       }
     } else if (tableName === 'expense') {
       if (include.company) {
@@ -1337,6 +1371,57 @@ export class InMemoryDatabase {
           voidedAt: d.voidedAt ? toDate(d.voidedAt) : null,
           voidReason: d.voidReason ?? null,
           createdById: d.createdById,
+          createdAt: d.createdAt ?? now(),
+          updatedAt: d.updatedAt ?? now(),
+        }),
+      ),
+      purchaseOrder: this.createModelDelegate(
+        'purchaseOrder',
+        () => db.purchaseOrders,
+        (r) => (db.purchaseOrders = r),
+        (d) => ({
+          id: d.id ?? uuidv7(),
+          number: d.number,
+          companyId: d.companyId ?? null,
+          projectId: d.projectId ?? null,
+          category: d.category ?? 'MATERIALS',
+          status: d.status ?? 'DRAFT',
+          orderDate: toDate(d.orderDate),
+          expectedDeliveryDate: d.expectedDeliveryDate ? toDate(d.expectedDeliveryDate) : null,
+          vendorName: d.vendorName,
+          vendorContact: d.vendorContact ?? null,
+          vendorAddress: d.vendorAddress ?? null,
+          deliveryAddress: d.deliveryAddress ?? null,
+          subtotal: toDecimal(d.subtotal ?? 0),
+          taxRateId: d.taxRateId ?? null,
+          taxPercent: toDecimal(d.taxPercent ?? 0),
+          taxAmount: toDecimal(d.taxAmount ?? 0),
+          total: toDecimal(d.total ?? 0),
+          notes: d.notes ?? null,
+          expenseId: d.expenseId ?? null,
+          createdById: d.createdById,
+          createdAt: d.createdAt ?? now(),
+          updatedAt: d.updatedAt ?? now(),
+        }),
+        (po) => {
+          db.purchaseOrderItems = db.purchaseOrderItems.filter(
+            (i) => i.purchaseOrderId !== po.id,
+          );
+        },
+      ),
+      purchaseOrderItem: this.createModelDelegate(
+        'purchaseOrderItem',
+        () => db.purchaseOrderItems,
+        (r) => (db.purchaseOrderItems = r),
+        (d) => ({
+          id: d.id ?? uuidv7(),
+          purchaseOrderId: d.purchaseOrderId,
+          sortOrder: Number(d.sortOrder ?? 0),
+          description: d.description,
+          unit: d.unit ?? null,
+          quantity: toDecimal(d.quantity ?? 1),
+          unitPrice: toDecimal(d.unitPrice ?? 0),
+          amount: toDecimal(d.amount ?? 0),
           createdAt: d.createdAt ?? now(),
           updatedAt: d.updatedAt ?? now(),
         }),

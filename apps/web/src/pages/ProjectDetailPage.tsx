@@ -20,11 +20,12 @@ export const ProjectDetailPage: React.FC = () => {
   const [inspectionReports, setInspectionReports] = useState<any[]>([]);
   const [dilapidationReports, setDilapidationReports] = useState<any[]>([]);
   const [projectInvoices, setProjectInvoices] = useState<any[]>([]);
+  const [projectPurchaseOrders, setProjectPurchaseOrders] = useState<any[]>([]);
   const [projectExpenses, setProjectExpenses] = useState<any[]>([]);
   const [allUsers, setAllUsers] = useState<any[]>([]);
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [tab, setTab] = useState<
-    'overview' | 'contract' | 'vos' | 'claims' | 'expenses' | 'reports' | 'team'
+    'overview' | 'contract' | 'vos' | 'claims' | 'pos' | 'expenses' | 'reports' | 'team'
   >('overview');
 
   // Variation Order form
@@ -81,6 +82,9 @@ export const ProjectDetailPage: React.FC = () => {
           apiFetch(`/invoices?projectId=${id}&pageSize=100`)
             .then((r) => setProjectInvoices(r.items || []))
             .catch(() => setProjectInvoices([])),
+          apiFetch(`/purchase-orders?projectId=${id}&pageSize=100`)
+            .then((r) => setProjectPurchaseOrders(r.items || []))
+            .catch(() => setProjectPurchaseOrders([])),
           apiFetch(`/expenses?projectId=${id}&pageSize=100`)
             .then((r) => setProjectExpenses(r.items || []))
             .catch(() => setProjectExpenses([])),
@@ -264,6 +268,9 @@ export const ProjectDetailPage: React.FC = () => {
             <span className={tab === 'claims' ? 'on' : ''} onClick={() => setTab('claims')}>
               Claims &amp; invoices ({projectInvoices.length})
             </span>
+            <span className={tab === 'pos' ? 'on' : ''} onClick={() => setTab('pos')}>
+              Purchase orders ({projectPurchaseOrders.length})
+            </span>
             <span className={tab === 'expenses' ? 'on' : ''} onClick={() => setTab('expenses')}>
               Expenses ({projectExpenses.length})
             </span>
@@ -400,6 +407,53 @@ export const ProjectDetailPage: React.FC = () => {
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {tab === 'pos' && !isSiteStaff && (
+        <div className="card">
+          <div className="top" style={{ marginBottom: 12 }}>
+            <h2 style={{ margin: 0 }}>Project Purchase Orders ({project.code})</h2>
+            <span className="sp" />
+            <Link to={`/purchase-orders?projectId=${project.id}`} className="btn pri sm">
+              + New PO for {project.code}
+            </Link>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>PO Number</th>
+                <th>Order Date</th>
+                <th>Vendor / Supplier</th>
+                <th>Category</th>
+                <th className="num">Total (RM)</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {projectPurchaseOrders.map((po: any) => (
+                <tr key={po.id}>
+                  <td className="bold">{po.number}</td>
+                  <td>{po.orderDate}</td>
+                  <td>{po.vendorName}</td>
+                  <td>
+                    <span className="pill">{po.category}</span>
+                  </td>
+                  <td className="num bold">{po.total}</td>
+                  <td>
+                    <span className="pill">{po.status}</span>
+                  </td>
+                </tr>
+              ))}
+              {projectPurchaseOrders.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="muted">
+                    No purchase orders issued for this project yet.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
       )}
 

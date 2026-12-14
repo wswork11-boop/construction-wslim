@@ -21,6 +21,7 @@ import { VariationOrdersModule } from './variation-orders/variation-orders.modul
 import { InvoicesModule } from './invoices/invoices.module';
 import { ReportsModule } from './reports/reports.module';
 import { ExpensesModule } from './expenses/expenses.module';
+import { PurchaseOrdersModule } from './purchase-orders/purchase-orders.module';
 import { HealthController } from './health.controller';
 
 @Module({
@@ -44,6 +45,7 @@ import { HealthController } from './health.controller';
     InvoicesModule,
     ReportsModule,
     ExpensesModule,
+    PurchaseOrdersModule,
   ],
   controllers: [HealthController],
   providers: [

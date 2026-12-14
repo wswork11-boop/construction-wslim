@@ -8,6 +8,7 @@ import {
   InvoiceStatusSchema,
   InvoiceTypeSchema,
   ProjectStatusSchema,
+  PurchaseOrderStatusSchema,
   QuotationStatusSchema,
   RoleSchema,
   VariationStatusSchema,
@@ -682,6 +683,44 @@ export const DilapidationReportListQuerySchema = PaginationQuerySchema.extend({
   projectId: z.string().uuid().optional(),
   companyId: z.string().uuid().optional(),
   status: DilapidationStatusSchema.optional(),
+});
+
+// ---------------------------------------------------------------------------
+// Purchase Orders (Spec 10)
+// ---------------------------------------------------------------------------
+
+export const PurchaseOrderItemInputSchema = z.object({
+  id: z.string().uuid().optional(),
+  description: z.string().min(1).max(500),
+  unit: z.string().max(50).nullable().optional(),
+  quantity: QuantitySchema,
+  unitPrice: MoneySchema,
+});
+export type PurchaseOrderItemInput = z.infer<typeof PurchaseOrderItemInputSchema>;
+
+export const PurchaseOrderInputSchema = z.object({
+  companyId: z.string().uuid().nullable().optional(),
+  projectId: z.string().uuid().nullable().optional(),
+  category: ExpenseCategorySchema.default('MATERIALS'),
+  orderDate: DateStringSchema.optional(),
+  expectedDeliveryDate: DateStringSchema.nullable().optional(),
+  vendorName: z.string().min(1).max(200),
+  vendorContact: z.string().max(150).nullable().optional(),
+  vendorAddress: z.string().max(500).nullable().optional(),
+  deliveryAddress: z.string().max(500).nullable().optional(),
+  taxRateId: z.string().uuid().nullable().optional(),
+  notes: z.string().max(2000).nullable().optional(),
+  items: z.array(PurchaseOrderItemInputSchema).min(1).max(200),
+});
+export type PurchaseOrderInput = z.infer<typeof PurchaseOrderInputSchema>;
+
+export const PurchaseOrderListQuerySchema = PaginationQuerySchema.extend({
+  projectId: z.string().uuid().optional(),
+  companyId: z.string().uuid().optional(),
+  category: ExpenseCategorySchema.optional(),
+  status: PurchaseOrderStatusSchema.optional(),
+  from: DateStringSchema.optional(),
+  to: DateStringSchema.optional(),
 });
 
 export { QuantitySchema };

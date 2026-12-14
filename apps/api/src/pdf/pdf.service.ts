@@ -450,6 +450,76 @@ export class PdfService {
 </html>`;
   }
 
+  renderPurchaseOrderHtml(params: { company: any; project?: any; po: any }): string {
+    const { company, project, po } = params;
+    const itemRows = (po.items || [])
+      .map(
+        (it: any, idx: number) => `
+      <tr>
+        <td>${idx + 1}</td>
+        <td>${escapeHtml(it.description)}</td>
+        <td>${escapeHtml(it.unit || '-')}</td>
+        <td style="text-align:right">${escapeHtml(it.quantity)}</td>
+        <td style="text-align:right">${escapeHtml(it.unitPrice)}</td>
+        <td style="text-align:right">${escapeHtml(it.amount)}</td>
+      </tr>`,
+      )
+      .join('');
+
+    return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Purchase Order ${escapeHtml(po.number)}</title>
+</head>
+<body>
+<div class="page">
+  <div class="head">
+    <div class="co">
+      <b>${escapeHtml(company?.name || '')}</b><br>
+      Reg. No. ${escapeHtml(company?.registrationNo || '-')} &middot; TIN ${escapeHtml(company?.tin || '-')}<br>
+      ${escapeHtml(company?.address || '')}
+    </div>
+    <div class="title">
+      <h1>PURCHASE ORDER</h1>
+      <div><b>${escapeHtml(po.number)}</b> (${escapeHtml(po.status)})</div>
+    </div>
+  </div>
+  <div class="meta">
+    <div>
+      <h3>Vendor / Supplier</h3>
+      <b>${escapeHtml(po.vendorName)}</b><br>
+      ${po.vendorContact ? `Attn: ${escapeHtml(po.vendorContact)}<br>` : ''}
+      ${po.vendorAddress ? `${escapeHtml(po.vendorAddress)}<br>` : ''}
+      ${po.deliveryAddress ? `<br><b>Deliver To:</b> ${escapeHtml(po.deliveryAddress)}` : ''}
+    </div>
+    <table>
+      <tr><td>Order Date</td><td>${escapeHtml(po.orderDate)}</td></tr>
+      <tr><td>Expected Delivery</td><td>${escapeHtml(po.expectedDeliveryDate || '-')}</td></tr>
+      <tr><td>Project</td><td>${escapeHtml(project ? `${project.code} ${project.name}` : 'Company Overhead')}</td></tr>
+    </table>
+  </div>
+  <table class="items">
+    <tr><th>No.</th><th>Description</th><th>Unit</th><th>Qty</th><th>Unit Price</th><th>Amount (MYR)</th></tr>
+    ${itemRows}
+  </table>
+  <div class="totals">
+    <table>
+      <tr><td>Subtotal</td><td style="text-align:right">RM ${escapeHtml(po.subtotal)}</td></tr>
+      <tr><td>Tax (${escapeHtml(po.taxPercent)}%)</td><td style="text-align:right">RM ${escapeHtml(po.taxAmount)}</td></tr>
+      <tr><td><b>Total</b></td><td style="text-align:right"><b>RM ${escapeHtml(po.total)}</b></td></tr>
+    </table>
+  </div>
+  ${po.notes ? `<p><b>Notes / Terms:</b> ${escapeHtml(po.notes)}</p>` : ''}
+  <div class="sign">
+    <div>Prepared by<br><br><br>${escapeHtml(po.createdBy?.name || '')}<br>Date:</div>
+    <div>Authorized by (${escapeHtml(company?.name || '')})<br><br><br>Name:<br>Date:</div>
+  </div>
+</div>
+</body>
+</html>`;
+  }
+
   async renderHtmlToPdf(title: string, html: string): Promise<Buffer> {
     return buildMinimalPdfBuffer(title, html);
   }

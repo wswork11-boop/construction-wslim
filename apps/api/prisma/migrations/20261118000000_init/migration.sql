@@ -1120,6 +1120,69 @@ ALTER TABLE "DilapidationItem" ADD CONSTRAINT "DilapidationItem_photoFileId_fkey
 ALTER TABLE "DilapidationReport" ADD COLUMN IF NOT EXISTS "rootId" UUID;
 ALTER TABLE "DilapidationReport" ADD COLUMN IF NOT EXISTS "revisionNo" INTEGER NOT NULL DEFAULT 0;
 
+-- Spec 10 - Purchase Orders
+DO $$ BEGIN
+    CREATE TYPE "PurchaseOrderStatus" AS ENUM ('DRAFT', 'ISSUED', 'FULFILLED', 'CANCELLED');
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END $$;
+
+CREATE TABLE IF NOT EXISTS "PurchaseOrder" (
+    "id" UUID NOT NULL,
+    "number" TEXT NOT NULL,
+    "companyId" UUID,
+    "projectId" UUID,
+    "category" "ExpenseCategory" NOT NULL DEFAULT 'MATERIALS',
+    "status" "PurchaseOrderStatus" NOT NULL DEFAULT 'DRAFT',
+    "orderDate" DATE NOT NULL,
+    "expectedDeliveryDate" DATE,
+    "vendorName" TEXT NOT NULL,
+    "vendorContact" TEXT,
+    "vendorAddress" TEXT,
+    "deliveryAddress" TEXT,
+    "subtotal" DECIMAL(14,2) NOT NULL DEFAULT 0,
+    "taxRateId" UUID,
+    "taxPercent" DECIMAL(5,2) NOT NULL DEFAULT 0,
+    "taxAmount" DECIMAL(14,2) NOT NULL DEFAULT 0,
+    "total" DECIMAL(14,2) NOT NULL DEFAULT 0,
+    "notes" TEXT,
+    "expenseId" UUID,
+    "createdById" UUID NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "PurchaseOrder_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE IF NOT EXISTS "PurchaseOrderItem" (
+    "id" UUID NOT NULL,
+    "purchaseOrderId" UUID NOT NULL,
+    "sortOrder" INTEGER NOT NULL DEFAULT 0,
+    "description" TEXT NOT NULL,
+    "unit" TEXT,
+    "quantity" DECIMAL(14,3) NOT NULL DEFAULT 1,
+    "unitPrice" DECIMAL(14,2) NOT NULL DEFAULT 0,
+    "amount" DECIMAL(14,2) NOT NULL DEFAULT 0,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "PurchaseOrderItem_pkey" PRIMARY KEY ("id")
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "PurchaseOrder_number_key" ON "PurchaseOrder"("number");
+CREATE INDEX IF NOT EXISTS "PurchaseOrder_companyId_orderDate_idx" ON "PurchaseOrder"("companyId", "orderDate");
+CREATE INDEX IF NOT EXISTS "PurchaseOrder_projectId_orderDate_idx" ON "PurchaseOrder"("projectId", "orderDate");
+CREATE INDEX IF NOT EXISTS "PurchaseOrder_status_orderDate_idx" ON "PurchaseOrder"("status", "orderDate");
+CREATE INDEX IF NOT EXISTS "PurchaseOrder_createdById_idx" ON "PurchaseOrder"("createdById");
+CREATE INDEX IF NOT EXISTS "PurchaseOrderItem_purchaseOrderId_sortOrder_idx" ON "PurchaseOrderItem"("purchaseOrderId", "sortOrder");
+
+ALTER TABLE "PurchaseOrder" ADD CONSTRAINT "PurchaseOrder_companyId_fkey" FOREIGN KEY ("companyId") REFERENCES "Company"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "PurchaseOrder" ADD CONSTRAINT "PurchaseOrder_projectId_fkey" FOREIGN KEY ("projectId") REFERENCES "Project"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "PurchaseOrder" ADD CONSTRAINT "PurchaseOrder_taxRateId_fkey" FOREIGN KEY ("taxRateId") REFERENCES "TaxRate"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "PurchaseOrder" ADD CONSTRAINT "PurchaseOrder_expenseId_fkey" FOREIGN KEY ("expenseId") REFERENCES "Expense"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "PurchaseOrder" ADD CONSTRAINT "PurchaseOrder_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "PurchaseOrderItem" ADD CONSTRAINT "PurchaseOrderItem_purchaseOrderId_fkey" FOREIGN KEY ("purchaseOrderId") REFERENCES "PurchaseOrder"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
 
 
 

@@ -18,6 +18,7 @@ import { PaymentsPage } from './pages/PaymentsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { ExpensesPage } from './pages/ExpensesPage';
+import { PurchaseOrdersPage } from './pages/PurchaseOrdersPage';
 
 export const App: React.FC = () => {
   const [auth, setAuth] = useState(authStore.getState());
@@ -52,6 +53,7 @@ export const App: React.FC = () => {
           <Route path="/invoices" element={<InvoicesPage />} />
           <Route path="/invoices/:id" element={<InvoiceEditorPage />} />
           <Route path="/payments" element={<PaymentsPage />} />
+          <Route path="/purchase-orders" element={<PurchaseOrdersPage />} />
           <Route path="/expenses" element={<ExpensesPage />} />
           <Route path="/daily-reports" element={<DailyReportsPage />} />
           <Route path="/dilapidation-reports" element={<DilapidationReportsPage />} />

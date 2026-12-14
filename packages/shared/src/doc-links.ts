@@ -191,3 +191,14 @@ export function formatExpenseNumber(rawSeqNumber: string, companyCode?: string |
   return rawSeqNumber;
 }
 
+export function formatPurchaseOrderNumber(rawSeqNumber: string, companyCode?: string | null): string {
+  // Converts PO-2026-0001 (or CB-PO-2026-0001) -> CB-PO-26-0001
+  const match = /^(?:([A-Z0-9]+)-)?([A-Z]+)-(\d{4})-(\d+)$/.exec(rawSeqNumber);
+  if (match) {
+    const co = companyCode?.trim().toUpperCase() || match[1];
+    const base = `${match[2]}-${match[3].slice(-2)}-${match[4]}`;
+    return co ? `${co}-${base}` : base;
+  }
+  return rawSeqNumber;
+}
+

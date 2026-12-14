@@ -164,3 +164,12 @@ export const DilapidationStatus = {
 export type DilapidationStatus = (typeof DilapidationStatus)[keyof typeof DilapidationStatus];
 export const DilapidationStatusSchema = z.enum(['DRAFT', 'FINAL']);
 
+export const PurchaseOrderStatus = {
+  DRAFT: 'DRAFT',
+  ISSUED: 'ISSUED',
+  FULFILLED: 'FULFILLED',
+  CANCELLED: 'CANCELLED',
+} as const;
+export type PurchaseOrderStatus = (typeof PurchaseOrderStatus)[keyof typeof PurchaseOrderStatus];
+export const PurchaseOrderStatusSchema = z.enum(['DRAFT', 'ISSUED', 'FULFILLED', 'CANCELLED']);
+
