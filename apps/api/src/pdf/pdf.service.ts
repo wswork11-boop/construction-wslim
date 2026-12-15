@@ -9,6 +9,414 @@ function escapeHtml(str: string | null | undefined): string {
     .replace(/"/g, '&quot;');
 }
 
+function pdfSafeText(str: string | null | undefined): string {
+  if (!str) return '';
+  return String(str)
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/[^\x20-\x7E]/g, ' ')
+    .replace(/\\/g, '\\\\')
+    .replace(/\(/g, '\\(')
+    .replace(/\)/g, '\\)')
+    .trim();
+}
+
+function wrapPdfLines(text: string | null | undefined, maxChars: number): string[] {
+  const clean = String(strOrEmpty(text))
+    .replace(/\r/g, '')
+    .replace(/[^\x20-\x7E\n]/g, ' ')
+    .trim();
+  if (!clean) return [];
+  const paragraphs = clean.split('\n');
+  const lines: string[] = [];
+  for (const para of paragraphs) {
+    const words = para.trim().split(/\s+/).filter(Boolean);
+    if (words.length === 0) continue;
+    let cur = '';
+    for (const w of words) {
+      if (!cur) {
+        cur = w;
+      } else if (cur.length + 1 + w.length <= maxChars) {
+        cur += ' ' + w;
+      } else {
+        lines.push(cur);
+        cur = w;
+      }
+    }
+    if (cur) lines.push(cur);
+  }
+  return lines;
+}
+
+function strOrEmpty(v: any): string {
+  return v === null || v === undefined ? '' : String(v);
+}
+
+function formatMoneyDisplay(val: any): string {
+  const num = Number(val ?? 0);
+  if (Number.isNaN(num)) return String(val ?? '0.00');
+  return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function approxWidth(text: string, fontSize: number, bold = false): number {
+  const factor = bold ? 0.56 : 0.52;
+  return text.length * fontSize * factor;
+}
+
+function buildMultiPagePdf(pageStreams: string[]): Buffer {
+  // Objects:
+  // 1: Catalog
+  // 2: Pages
+  // 3: Font F1 (Helvetica)
+  // 4: Font F2 (Helvetica-Bold)
+  // 5..: Pairs of (Page obj, Content stream obj)
+  const objects: string[] = [];
+  const pageObjIds: number[] = [];
+
+  for (let i = 0; i < pageStreams.length; i++) {
+    pageObjIds.push(5 + i * 2);
+  }
+
+  objects.push('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  objects.push(
+    `2 0 obj\n<< /Type /Pages /Kids [${pageObjIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pageObjIds.length} >>\nendobj\n`,
+  );
+  objects.push('3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n');
+  objects.push('4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n');
+
+  for (let i = 0; i < pageStreams.length; i++) {
+    const pageId = 5 + i * 2;
+    const contentId = pageId + 1;
+    const stream = pageStreams[i];
+    const len = Buffer.byteLength(stream, 'utf8');
+    objects.push(
+      `${pageId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ${contentId} 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>\nendobj\n`,
+    );
+    objects.push(
+      `${contentId} 0 obj\n<< /Length ${len} >>\nstream\n${stream}\nendstream\nendobj\n`,
+    );
+  }
+
+  const header = '%PDF-1.4\n';
+  const offsets: number[] = [0];
+  let cursor = Buffer.byteLength(header, 'utf8');
+  for (const obj of objects) {
+    offsets.push(cursor);
+    cursor += Buffer.byteLength(obj, 'utf8');
+  }
+
+  const xrefStart = cursor;
+  const xrefLines = [`xref\n0 ${objects.length + 1}\n`, '0000000000 65535 f \n'];
+  for (let i = 1; i < offsets.length; i++) {
+    xrefLines.push(`${String(offsets[i]).padStart(10, '0')} 00000 n \n`);
+  }
+  const trailer = `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF\n`;
+
+  return Buffer.from(header + objects.join('') + xrefLines.join('') + trailer, 'utf8');
+}
+
+function buildPurchaseOrderPdfBuffer(params: { company: any; project?: any; po: any }): Buffer {
+  const { company, project, po } = params;
+  const pageW = 595;
+  const margin = 40;
+  const contentW = pageW - margin * 2; // 515
+  const pages: string[][] = [[]];
+  let ops = pages[0];
+
+  const drawText = (
+    x: number,
+    y: number,
+    text: string,
+    size = 9.5,
+    bold = false,
+    rgb: [number, number, number] = [0.1, 0.12, 0.17],
+  ) => {
+    const safe = pdfSafeText(text);
+    if (!safe) return;
+    ops.push(
+      `${rgb[0]} ${rgb[1]} ${rgb[2]} rg BT /${bold ? 'F2' : 'F1'} ${size} Tf ${x.toFixed(1)} ${y.toFixed(1)} Td (${safe}) Tj ET`,
+    );
+  };
+
+  const drawTextRight = (
+    rightX: number,
+    y: number,
+    text: string,
+    size = 9.5,
+    bold = false,
+    rgb: [number, number, number] = [0.1, 0.12, 0.17],
+  ) => {
+    const safe = pdfSafeText(text);
+    if (!safe) return;
+    const x = Math.max(margin, rightX - approxWidth(safe, size, bold));
+    ops.push(
+      `${rgb[0]} ${rgb[1]} ${rgb[2]} rg BT /${bold ? 'F2' : 'F1'} ${size} Tf ${x.toFixed(1)} ${y.toFixed(1)} Td (${safe}) Tj ET`,
+    );
+  };
+
+  const drawRect = (
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    fillRgb?: [number, number, number],
+    strokeRgb?: [number, number, number],
+    lineW = 0.5,
+  ) => {
+    if (fillRgb && strokeRgb) {
+      ops.push(
+        `${lineW} w ${fillRgb[0]} ${fillRgb[1]} ${fillRgb[2]} rg ${strokeRgb[0]} ${strokeRgb[1]} ${strokeRgb[2]} RG ${x.toFixed(1)} ${y.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)} re B`,
+      );
+    } else if (fillRgb) {
+      ops.push(
+        `${fillRgb[0]} ${fillRgb[1]} ${fillRgb[2]} rg ${x.toFixed(1)} ${y.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)} re f`,
+      );
+    } else if (strokeRgb) {
+      ops.push(
+        `${lineW} w ${strokeRgb[0]} ${strokeRgb[1]} ${strokeRgb[2]} RG ${x.toFixed(1)} ${y.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)} re S`,
+      );
+    }
+  };
+
+  const drawLine = (
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    rgb: [number, number, number] = [0.85, 0.88, 0.92],
+    lineW = 0.6,
+  ) => {
+    ops.push(
+      `${lineW} w ${rgb[0]} ${rgb[1]} ${rgb[2]} RG ${x1.toFixed(1)} ${y1.toFixed(1)} m ${x2.toFixed(1)} ${y2.toFixed(1)} l S`,
+    );
+  };
+
+  const BLUE: [number, number, number] = [0.12, 0.37, 0.75];
+  const DARK: [number, number, number] = [0.1, 0.12, 0.17];
+  const MUTED: [number, number, number] = [0.42, 0.46, 0.53];
+  const LIGHT_BG: [number, number, number] = [0.96, 0.97, 0.99];
+  const SOFT_BLUE: [number, number, number] = [0.91, 0.94, 0.99];
+  const BORDER: [number, number, number] = [0.84, 0.87, 0.91];
+  const WHITE: [number, number, number] = [1, 1, 1];
+
+  // --- HEADER ---
+  let y = 800;
+  drawText(margin, y, company?.name || 'Company Name', 14, true, DARK);
+  drawTextRight(pageW - margin, y, 'PURCHASE ORDER', 18, true, BLUE);
+
+  y -= 15;
+  const regLine = [
+    company?.registrationNo ? `Reg. No: ${company.registrationNo}` : '',
+    company?.tin ? `TIN: ${company.tin}` : '',
+    company?.sstNo ? `SST: ${company.sstNo}` : '',
+  ]
+    .filter(Boolean)
+    .join('  |  ');
+  if (regLine) drawText(margin, y, regLine, 8.5, false, MUTED);
+  drawTextRight(pageW - margin, y, `${po.number || ''}`, 11, true, DARK);
+
+  y -= 12;
+  const compAddrLines = wrapPdfLines(company?.address, 55).slice(0, 2);
+  for (const ln of compAddrLines) {
+    drawText(margin, y, ln, 8.5, false, MUTED);
+    y -= 11;
+  }
+  const compContact = [company?.phone ? `Tel: ${company.phone}` : '', company?.email || '']
+    .filter(Boolean)
+    .join('  |  ');
+  if (compContact) {
+    drawText(margin, y, compContact, 8.5, false, MUTED);
+    y -= 11;
+  }
+  drawTextRight(pageW - margin, 772, `Status: ${po.status || 'DRAFT'}`, 8.5, true, BLUE);
+
+  y = Math.min(y, 744);
+  drawLine(margin, y, pageW - margin, y, BLUE, 1.8);
+  y -= 14;
+
+  // --- VENDOR & ORDER DETAILS BOXES ---
+  const leftBoxW = 290;
+  const rightBoxW = contentW - leftBoxW - 12;
+  const rightBoxX = margin + leftBoxW + 12;
+
+  const vendorAddrLines = wrapPdfLines(po.vendorAddress, 46).slice(0, 3);
+  const deliveryAddrLines = wrapPdfLines(po.deliveryAddress, 46).slice(0, 2);
+  const boxH = Math.max(
+    86,
+    38 + (po.vendorContact ? 12 : 0) + vendorAddrLines.length * 11 + (deliveryAddrLines.length > 0 ? 16 + deliveryAddrLines.length * 11 : 0),
+  );
+
+  drawRect(margin, y - boxH, leftBoxW, boxH, LIGHT_BG, BORDER, 0.6);
+  drawRect(rightBoxX, y - boxH, rightBoxW, boxH, LIGHT_BG, BORDER, 0.6);
+
+  let ly = y - 14;
+  drawText(margin + 8, ly, 'VENDOR / SUBCONTRACTOR', 8, true, BLUE);
+  ly -= 13;
+  drawText(margin + 8, ly, po.vendorName || '-', 10, true, DARK);
+  ly -= 12;
+  if (po.vendorContact) {
+    drawText(margin + 8, ly, `Attn: ${po.vendorContact}`, 8.5, false, DARK);
+    ly -= 11;
+  }
+  for (const ln of vendorAddrLines) {
+    drawText(margin + 8, ly, ln, 8.5, false, MUTED);
+    ly -= 11;
+  }
+  if (deliveryAddrLines.length > 0) {
+    ly -= 4;
+    drawText(margin + 8, ly, 'DELIVER TO / SITE ADDRESS:', 7.5, true, BLUE);
+    ly -= 10;
+    for (const ln of deliveryAddrLines) {
+      drawText(margin + 8, ly, ln, 8.5, false, DARK);
+      ly -= 11;
+    }
+  }
+
+  let ry = y - 14;
+  drawText(rightBoxX + 8, ry, 'ORDER DETAILS', 8, true, BLUE);
+  ry -= 14;
+  const metaRows: [string, string][] = [
+    ['Order Date:', po.orderDate || '-'],
+    ['Expected Delivery:', po.expectedDeliveryDate || '-'],
+    ['Category:', String(po.category || '-').replace(/_/g, ' ')],
+    ['Project:', project ? `${project.code} ${project.name}`.slice(0, 28) : 'Company Overhead'],
+  ];
+  for (const [label, val] of metaRows) {
+    drawText(rightBoxX + 8, ry, label, 8.5, false, MUTED);
+    drawTextRight(rightBoxX + rightBoxW - 8, ry, val, 8.5, true, DARK);
+    ry -= 14;
+  }
+
+  y -= boxH + 16;
+
+  // --- ITEMS TABLE ---
+  const colNo = margin; // w: 28
+  const colDesc = margin + 28; // w: 222
+  const colUnit = margin + 250; // w: 50
+  const colQtyR = margin + 355; // right-aligned
+  const colPriceR = margin + 435; // right-aligned
+  const colAmtR = pageW - margin - 6; // right-aligned
+
+  const drawTableHeader = () => {
+    drawRect(margin, y - 20, contentW, 20, BLUE);
+    drawText(colNo + 6, y - 13.5, 'No.', 8.5, true, WHITE);
+    drawText(colDesc + 4, y - 13.5, 'Description / Scope of Work', 8.5, true, WHITE);
+    drawText(colUnit + 4, y - 13.5, 'Unit', 8.5, true, WHITE);
+    drawTextRight(colQtyR, y - 13.5, 'Qty', 8.5, true, WHITE);
+    drawTextRight(colPriceR, y - 13.5, 'Unit Price', 8.5, true, WHITE);
+    drawTextRight(colAmtR, y - 13.5, 'Amount (RM)', 8.5, true, WHITE);
+    y -= 20;
+  };
+
+  drawTableHeader();
+
+  const items = po.items || [];
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    const descLines = wrapPdfLines(it.description, 42);
+    const rowLines = Math.max(1, descLines.length);
+    const rowH = Math.max(20, rowLines * 11 + 8);
+
+    if (y - rowH < 140) {
+      // New page
+      const nextPage: string[] = [];
+      pages.push(nextPage);
+      ops = nextPage;
+      y = 795;
+      drawText(margin, y, `Purchase Order ${po.number || ''} (Continued)`, 9, true, MUTED);
+      y -= 14;
+      drawTableHeader();
+    }
+
+    if (i % 2 === 1) {
+      drawRect(margin, y - rowH, contentW, rowH, LIGHT_BG);
+    }
+    drawLine(margin, y - rowH, pageW - margin, y - rowH, BORDER, 0.4);
+
+    const textY = y - 13;
+    drawText(colNo + 6, textY, String(i + 1), 8.5, false, DARK);
+    for (let li = 0; li < descLines.length; li++) {
+      drawText(colDesc + 4, textY - li * 11, descLines[li], 8.5, false, DARK);
+    }
+    drawText(colUnit + 4, textY, it.unit || '-', 8.5, false, MUTED);
+    drawTextRight(colQtyR, textY, String(it.quantity ?? '1.000'), 8.5, false, DARK);
+    drawTextRight(colPriceR, textY, formatMoneyDisplay(it.unitPrice), 8.5, false, DARK);
+    drawTextRight(colAmtR, textY, formatMoneyDisplay(it.amount), 8.5, true, DARK);
+
+    y -= rowH;
+  }
+
+  // Outer table border line at bottom
+  drawLine(margin, y, pageW - margin, y, BLUE, 0.8);
+  y -= 14;
+
+  // --- TOTALS BOX ---
+  if (y < 170) {
+    const nextPage: string[] = [];
+    pages.push(nextPage);
+    ops = nextPage;
+    y = 780;
+  }
+
+  const totW = 215;
+  const totX = pageW - margin - totW;
+  drawText(totX + 8, y, 'Subtotal', 9, false, MUTED);
+  drawTextRight(pageW - margin - 6, y, `RM ${formatMoneyDisplay(po.subtotal)}`, 9, false, DARK);
+  y -= 15;
+
+  drawText(totX + 8, y, `Tax (${po.taxPercent || '0.00'}%)`, 9, false, MUTED);
+  drawTextRight(pageW - margin - 6, y, `RM ${formatMoneyDisplay(po.taxAmount)}`, 9, false, DARK);
+  y -= 22;
+
+  drawRect(totX, y - 4, totW, 22, SOFT_BLUE, BLUE, 0.8);
+  drawText(totX + 8, y + 3, 'TOTAL (MYR)', 10.5, true, BLUE);
+  drawTextRight(pageW - margin - 6, y + 3, `RM ${formatMoneyDisplay(po.total)}`, 10.5, true, DARK);
+  y -= 24;
+
+  // --- NOTES / TERMS ---
+  if (po.notes) {
+    const noteLines = wrapPdfLines(po.notes, 92).slice(0, 6);
+    if (noteLines.length > 0) {
+      drawText(margin, y, 'NOTES / PAYMENT TERMS:', 8.5, true, BLUE);
+      y -= 12;
+      for (const ln of noteLines) {
+        drawText(margin, y, ln, 8.5, false, DARK);
+        y -= 11;
+      }
+      y -= 10;
+    }
+  }
+
+  // --- SIGNATURE BLOCK ---
+  const sigY = Math.min(y - 24, 120);
+  const sigW = (contentW - 36) / 2;
+  drawLine(margin, sigY, margin + sigW, sigY, DARK, 0.6);
+  drawLine(margin + sigW + 36, sigY, pageW - margin, sigY, DARK, 0.6);
+
+  drawText(margin, sigY - 12, 'Prepared by', 8.5, true, DARK);
+  drawText(margin, sigY - 24, `Name: ${po.createdBy?.name || ''}`, 8.5, false, MUTED);
+  drawText(margin, sigY - 36, 'Date:', 8.5, false, MUTED);
+
+  drawText(margin + sigW + 36, sigY - 12, `Authorized by (${company?.name || ''})`, 8.5, true, DARK);
+  drawText(
+    margin + sigW + 36,
+    sigY - 24,
+    `Name: ${po.approvedBy?.name || ''}`,
+    8.5,
+    false,
+    MUTED,
+  );
+  drawText(margin + sigW + 36, sigY - 36, 'Date & Company Stamp:', 8.5, false, MUTED);
+
+  // Page numbers
+  for (let p = 0; p < pages.length; p++) {
+    const pOps = pages[p];
+    const foot = `Page ${p + 1} of ${pages.length}  |  ${pdfSafeText(po.number || '')}`;
+    pOps.push(`0.5 0.54 0.6 rg BT /F1 8 Tf ${margin} 24 Td (${foot}) Tj ET`);
+  }
+
+  return buildMultiPagePdf(pages.map((p) => p.join('\n')));
+}
+
 function buildMinimalPdfBuffer(title: string, htmlContent: string): Buffer {
   const cleanText = htmlContent
     .replace(/<style[\s\S]*?<\/style>/gi, '')
@@ -518,6 +926,10 @@ export class PdfService {
 </div>
 </body>
 </html>`;
+  }
+
+  async renderPurchaseOrderPdf(params: { company: any; project?: any; po: any }): Promise<Buffer> {
+    return buildPurchaseOrderPdfBuffer(params);
   }
 
   async renderHtmlToPdf(title: string, html: string): Promise<Buffer> {

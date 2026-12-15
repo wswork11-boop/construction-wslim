@@ -723,11 +723,10 @@ export class PurchaseOrdersService {
       ? await this.prisma.project.findUnique({ where: { id: po.projectId } })
       : null;
 
-    const html = this.pdfService.renderPurchaseOrderHtml({
+    return this.pdfService.renderPurchaseOrderPdf({
       company,
       project,
       po,
     });
-    return this.pdfService.renderHtmlToPdf(`Purchase Order ${po.number}`, html);
   }
 }
