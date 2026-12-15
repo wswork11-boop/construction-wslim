@@ -16,7 +16,7 @@ Depends on: 01-foundation, 04-invoicing-and-payments, 08-multi-company-and-proje
 
 - AC1: Every Purchase Order is assigned a sequential Style A document number via `SequenceService.next('PO', tx, year, company.code)` inside a transaction (`{CO}-PO-26-0001`, or `PO-26-0001` when `company.code` is not set).
 - AC2: Server recalculates all line amounts (`roundMoney(quantity * unitPrice)`), `subtotal`, `taxAmount` (from `TaxRate` in settings), and `total` using `decimal.js`. Client-submitted totals are ignored.
-- AC3: Status lifecycle is `DRAFT` → `ISSUED` → `FULFILLED` (or `CANCELLED`). Only `DRAFT` POs can be edited or deleted; `ISSUED` POs are immutable and can be cancelled or converted to an Expense.
+- AC3: Status lifecycle is `DRAFT` → `ISSUED` → `FULFILLED` (or `CANCELLED`). Only `DRAFT` POs can be edited or deleted; `ISSUED` POs (not yet converted to an Expense) can be reverted back to `DRAFT` (`POST /api/v1/purchase-orders/:id/revert-to-draft`, logged in `AuditLog`) to amend details before re-issuing, or cancelled, or converted to an Expense.
 - AC4: `POST /api/v1/purchase-orders/:id/convert-to-expense` creates an `Expense` from an `ISSUED` PO, sets `billReference = po.number`, links `expenseId` on the PO, and transitions the PO to `FULFILLED`.
 - AC5: `GET /api/v1/purchase-orders/:id/pdf` returns a downloadable PDF using the PO's company profile.
 - AC6: `SITE_STAFF` is blocked (`403 Forbidden`) from all `/purchase-orders` routes.
@@ -68,6 +68,7 @@ Depends on: 01-foundation, 04-invoicing-and-payments, 08-multi-company-and-proje
 | PUT | `/api/v1/purchase-orders/:id` | OWNER, OFFICE, PROJECT_MANAGER (DRAFT only) |
 | DELETE | `/api/v1/purchase-orders/:id` | OWNER, OFFICE, PROJECT_MANAGER (DRAFT only) |
 | POST | `/api/v1/purchase-orders/:id/issue` | OWNER, OFFICE, PROJECT_MANAGER |
+| POST | `/api/v1/purchase-orders/:id/revert-to-draft` | OWNER, OFFICE, PROJECT_MANAGER (ISSUED & unconverted only) |
 | POST | `/api/v1/purchase-orders/:id/cancel` | OWNER, OFFICE, PROJECT_MANAGER |
 | POST | `/api/v1/purchase-orders/:id/convert-to-expense` | OWNER, OFFICE |
 | GET | `/api/v1/purchase-orders/:id/pdf` | OWNER, OFFICE, PROJECT_MANAGER |

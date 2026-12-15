@@ -767,6 +767,20 @@ export const PurchaseOrdersPage: React.FC = () => {
                     </button>
                   </>
                 )}
+                {selectedPo.status === PurchaseOrderStatus.ISSUED && !selectedPo.expenseId && (
+                  <button
+                    className="btn sm"
+                    onClick={() =>
+                      handleAction(
+                        `/purchase-orders/${selectedPo.id}/revert-to-draft`,
+                        'POST',
+                        `Reverted ${selectedPo.number} to DRAFT for editing`,
+                      )
+                    }
+                  >
+                    Revert to Draft
+                  </button>
+                )}
                 {selectedPo.status === PurchaseOrderStatus.ISSUED && isOwnerOrOffice && (
                   <button
                     className="btn pri sm"

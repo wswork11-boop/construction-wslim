@@ -628,6 +628,46 @@ export class PurchaseOrdersService {
     return full;
   }
 
+  async revertToDraft(user: AuthUser, id: string) {
+    const existing = await this.prisma.purchaseOrder.findUnique({ where: { id } });
+    if (!existing) {
+      throw AppException.notFound('NOT_FOUND', 'Purchase order not found');
+    }
+    if (existing.projectId) {
+      await this.projectAccessService.assertMember(user, existing.projectId);
+    }
+    if (existing.status !== PurchaseOrderStatus.ISSUED) {
+      throw AppException.conflict(
+        'PO_INVALID_STATUS',
+        'Only ISSUED purchase orders can be reverted to DRAFT',
+      );
+    }
+    if (existing.expenseId) {
+      throw AppException.conflict(
+        'PO_ALREADY_CONVERTED',
+        'Cannot revert a purchase order that has already been converted to an expense',
+      );
+    }
+
+    await this.prisma.purchaseOrder.update({
+      where: { id },
+      data: {
+        status: PurchaseOrderStatus.DRAFT,
+        approvedById: null,
+        approvedAt: null,
+      },
+    });
+    const full = await this.getById(user, id);
+    await this.auditService.log({
+      userId: user.id,
+      entity: 'PurchaseOrder',
+      entityId: id,
+      action: 'REVERT_TO_DRAFT',
+      after: full,
+    });
+    return full;
+  }
+
   async cancel(user: AuthUser, id: string) {
     const existing = await this.prisma.purchaseOrder.findUnique({ where: { id } });
     if (!existing) {

@@ -98,6 +98,13 @@ export class PurchaseOrdersController {
     return this.purchaseOrdersService.reject(user, id, dto);
   }
 
+  @Post('purchase-orders/:id/revert-to-draft')
+  @Roles(Role.OWNER, Role.OFFICE, Role.PROJECT_MANAGER)
+  @HttpCode(HttpStatus.OK)
+  async revertToDraft(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.purchaseOrdersService.revertToDraft(user, id);
+  }
+
   @Post('purchase-orders/:id/cancel')
   @Roles(Role.OWNER, Role.OFFICE, Role.PROJECT_MANAGER)
   @HttpCode(HttpStatus.OK)
