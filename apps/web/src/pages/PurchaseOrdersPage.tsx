@@ -1,6 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ExpenseCategory, PurchaseOrderStatus, Role } from '@construction/shared';
+import {
+  ExpenseCategory,
+  formatMoney,
+  formatQuantity,
+  PurchaseOrderStatus,
+  Role,
+} from '@construction/shared';
 import { apiDownload, apiFetch } from '../lib/api';
 import { authStore } from '../lib/auth';
 import { activeProjectStore } from '../lib/active-project';
@@ -207,12 +213,16 @@ export const PurchaseOrdersPage: React.FC = () => {
     try {
       const validItems = items
         .filter((it) => it.description.trim())
-        .map((it) => ({
-          description: it.description.trim(),
-          unit: it.unit.trim() || null,
-          quantity: it.quantity || '1.000',
-          unitPrice: it.unitPrice || '0.00',
-        }));
+        .map((it) => {
+          const rawQty = String(it.quantity ?? '1').trim().replace(/,/g, '');
+          const rawPrice = String(it.unitPrice ?? '0').trim().replace(/,/g, '');
+          return {
+            description: it.description.trim(),
+            unit: it.unit.trim() || null,
+            quantity: formatQuantity(rawQty || '1'),
+            unitPrice: formatMoney(rawPrice || '0'),
+          };
+        });
       if (validItems.length === 0) {
         throw new Error('Add at least one line item with a description');
       }
@@ -276,7 +286,10 @@ export const PurchaseOrdersPage: React.FC = () => {
         selectId: saved.id,
       });
     } catch (err: any) {
-      setError(err.message);
+      const detailMsg = Array.isArray(err.details)
+        ? err.details.map((d: any) => `${d.path || ''}: ${d.message}`).join('; ')
+        : '';
+      setError(detailMsg ? `${err.message} (${detailMsg})` : err.message);
     } finally {
       setSaving(false);
     }
@@ -325,7 +338,7 @@ export const PurchaseOrdersPage: React.FC = () => {
         </button>
       </div>
 
-      {error && <div className="err">{error}</div>}
+      {error && <div className="error-banner">{error}</div>}
       {message && (
         <div
           className="card"
