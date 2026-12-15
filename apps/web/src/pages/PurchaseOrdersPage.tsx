@@ -103,21 +103,39 @@ export const PurchaseOrdersPage: React.FC = () => {
     }
   };
 
-  const loadPos = async () => {
+  const loadPos = async (
+    overrides?: {
+      companyId?: string;
+      projectId?: string;
+      status?: string;
+      category?: string;
+      selectId?: string;
+    },
+  ) => {
     try {
+      const effCompany = overrides?.companyId !== undefined ? overrides.companyId : companyIdFilter;
+      const effProject = overrides?.projectId !== undefined ? overrides.projectId : projectIdFilter;
+      const effStatus = overrides?.status !== undefined ? overrides.status : statusFilter;
+      const effCategory = overrides?.category !== undefined ? overrides.category : categoryFilter;
+
       const params = new URLSearchParams({ pageSize: '100' });
-      if (companyIdFilter) params.set('companyId', companyIdFilter);
-      if (projectIdFilter) params.set('projectId', projectIdFilter);
-      if (statusFilter) params.set('status', statusFilter);
-      if (categoryFilter) params.set('category', categoryFilter);
+      if (effCompany) params.set('companyId', effCompany);
+      if (effProject) params.set('projectId', effProject);
+      if (effStatus) params.set('status', effStatus);
+      if (effCategory) params.set('category', effCategory);
       if (q.trim()) params.set('q', q.trim());
 
       const res = await apiFetch(`/purchase-orders?${params.toString()}`);
       const list = res.items || [];
       setPos(list);
-      if (selectedPo) {
-        const refreshed = list.find((p: any) => p.id === selectedPo.id);
-        setSelectedPo(refreshed || list[0] || null);
+      const targetId = overrides?.selectId || selectedPo?.id;
+      if (targetId) {
+        const refreshed = list.find((p: any) => p.id === targetId);
+        if (refreshed) {
+          setSelectedPo(refreshed);
+        } else if (!overrides?.selectId) {
+          setSelectedPo(list[0] || null);
+        }
       } else if (list.length > 0) {
         setSelectedPo(list[0]);
       }
@@ -228,7 +246,35 @@ export const PurchaseOrdersPage: React.FC = () => {
       setShowForm(false);
       setSelectedPo(saved);
       setMessage(`Saved Purchase Order ${saved.number}`);
-      await loadPos();
+
+      // If current filters would hide the newly saved PO, clear the conflicting filter
+      let nextComp = companyIdFilter;
+      let nextProj = projectIdFilter;
+      let nextStatus = statusFilter;
+      let nextCat = categoryFilter;
+      if (nextComp && saved.companyId !== nextComp) {
+        nextComp = '';
+        setCompanyIdFilter('');
+      }
+      if (nextProj && saved.projectId !== nextProj) {
+        nextProj = '';
+        setProjectIdFilter('');
+      }
+      if (nextStatus && saved.status !== nextStatus) {
+        nextStatus = '';
+        setStatusFilter('');
+      }
+      if (nextCat && saved.category !== nextCat) {
+        nextCat = '';
+        setCategoryFilter('');
+      }
+      await loadPos({
+        companyId: nextComp,
+        projectId: nextProj,
+        status: nextStatus,
+        category: nextCat,
+        selectId: saved.id,
+      });
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -322,9 +368,26 @@ export const PurchaseOrdersPage: React.FC = () => {
               </option>
             ))}
           </select>
-          <button className="btn" onClick={loadPos}>
+          <button className="btn" onClick={() => loadPos()}>
             Search
           </button>
+          {(companyIdFilter || projectIdFilter || statusFilter || categoryFilter || q) && (
+            <button
+              className="btn sm"
+              onClick={() => {
+                setCompanyIdFilter('');
+                setProjectIdFilter('');
+                setStatusFilter('');
+                setCategoryFilter('');
+                setQ('');
+                activeProjectStore.setCompanyId('');
+                activeProjectStore.setProjectId('');
+                loadPos({ companyId: '', projectId: '', status: '', category: '' });
+              }}
+            >
+              Show All POs
+            </button>
+          )}
         </div>
       </div>
 
@@ -347,7 +410,17 @@ export const PurchaseOrdersPage: React.FC = () => {
               </div>
               <div>
                 <label>Project (Optional)</label>
-                <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+                <select
+                  value={projectId}
+                  onChange={(e) => {
+                    const nextProjId = e.target.value;
+                    setProjectId(nextProjId);
+                    const foundProj = projects.find((p) => p.id === nextProjId);
+                    if (foundProj?.companyId) {
+                      setCompanyId(foundProj.companyId);
+                    }
+                  }}
+                >
                   <option value="">Company Overhead (No Project)</option>
                   {projects.map((p) => (
                     <option key={p.id} value={p.id}>

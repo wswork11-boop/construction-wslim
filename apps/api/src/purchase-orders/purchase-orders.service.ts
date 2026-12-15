@@ -308,7 +308,7 @@ export class PurchaseOrdersService {
 
     const vendorFields = await this.resolveVendorFields(dto);
     const fallbackCompany = await this.companyService.getCompany(user);
-    const resolvedCompanyId = dto.companyId ?? projectCompanyId ?? fallbackCompany.id;
+    const resolvedCompanyId = projectCompanyId ?? dto.companyId ?? fallbackCompany.id;
     const resolvedCompany = await this.companyService.getCompanyById(resolvedCompanyId);
 
     const taxPercentStr = await this.resolveTaxPercent(dto.taxRateId);
@@ -400,7 +400,7 @@ export class PurchaseOrdersService {
     }
 
     const vendorFields = await this.resolveVendorFields(dto);
-    const resolvedCompanyId = dto.companyId ?? projectCompanyId ?? existing.companyId;
+    const resolvedCompanyId = projectCompanyId ?? dto.companyId ?? existing.companyId;
     const taxPercentStr = await this.resolveTaxPercent(dto.taxRateId);
     const { computedItems, subtotal, taxAmount, total } = this.computeTotals(dto.items, taxPercentStr);
     const orderDateStr = dto.orderDate || formatDateOnly(existing.orderDate) || getKlTodayDateStr();
