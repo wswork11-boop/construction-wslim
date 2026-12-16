@@ -415,23 +415,22 @@ function buildPurchaseOrderPdfBuffer(params: { company: any; project?: any; po: 
   const todayKl = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const sigY = Math.min(y - 24, 144);
   const sigW = (contentW - 36) / 2;
-  const rightSigX = margin + sigW + 36;
-  drawLine(rightSigX, sigY, pageW - margin, sigY, DARK, 0.6);
+  drawLine(margin, sigY, margin + sigW, sigY, DARK, 0.6);
 
-  let rSigY = sigY - 12;
-  drawText(rightSigX, rSigY, 'Authorized by', 8.5, true, DARK);
-  rSigY -= 11;
+  let sigTextY = sigY - 12;
+  drawText(margin, sigTextY, 'Authorized by', 8.5, true, DARK);
+  sigTextY -= 11;
   const authCompanyLines = wrapPdfLines(company?.name || '', 38).slice(0, 2);
   for (const ln of authCompanyLines) {
-    drawText(rightSigX, rSigY, ln, 8, true, DARK);
-    rSigY -= 10;
+    drawText(margin, sigTextY, ln, 8, true, DARK);
+    sigTextY -= 10;
   }
-  rSigY -= 2;
-  drawText(rightSigX, rSigY, 'Name: Tay Wei Kiat', 8.5, false, MUTED);
-  rSigY -= 12;
-  drawText(rightSigX, rSigY, 'Position: Director', 8.5, false, MUTED);
-  rSigY -= 12;
-  drawText(rightSigX, rSigY, `Date & Company Stamp: ${todayKl}`, 8.5, false, MUTED);
+  sigTextY -= 2;
+  drawText(margin, sigTextY, 'Name: Tay Wei Kiat', 8.5, false, MUTED);
+  sigTextY -= 12;
+  drawText(margin, sigTextY, 'Position: Director', 8.5, false, MUTED);
+  sigTextY -= 12;
+  drawText(margin, sigTextY, `Date & Company Stamp: ${todayKl}`, 8.5, false, MUTED);
 
   // Page numbers
   for (let p = 0; p < pages.length; p++) {
