@@ -58,8 +58,18 @@ function formatMoneyDisplay(val: any): string {
 }
 
 function approxWidth(text: string, fontSize: number, bold = false): number {
-  const factor = bold ? 0.56 : 0.52;
-  return text.length * fontSize * factor;
+  let units = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === ' ') units += 0.28;
+    else if ('ilI.,:;\'"!|'.includes(ch)) units += 0.28;
+    else if ('fjrt()-/'.includes(ch)) units += 0.34;
+    else if ('mwMW'.includes(ch)) units += 0.86;
+    else if (ch >= 'A' && ch <= 'Z') units += 0.69;
+    else if (ch >= '0' && ch <= '9') units += 0.56;
+    else units += 0.52;
+  }
+  return units * fontSize * (bold ? 1.06 : 1.0);
 }
 
 function buildMultiPagePdf(pageStreams: string[]): Buffer {
@@ -234,16 +244,22 @@ function buildPurchaseOrderPdfBuffer(params: { company: any; project?: any; po: 
   y -= 14;
 
   // --- VENDOR & ORDER DETAILS BOXES ---
-  const leftBoxW = 290;
+  const leftBoxW = 265;
   const rightBoxW = contentW - leftBoxW - 12;
   const rightBoxX = margin + leftBoxW + 12;
 
-  const vendorAddrLines = wrapPdfLines(po.vendorAddress, 46).slice(0, 3);
-  const deliveryAddrLines = wrapPdfLines(po.deliveryAddress, 46).slice(0, 2);
-  const boxH = Math.max(
-    86,
-    38 + (po.vendorContact ? 12 : 0) + vendorAddrLines.length * 11 + (deliveryAddrLines.length > 0 ? 16 + deliveryAddrLines.length * 11 : 0),
-  );
+  const vendorAddrLines = wrapPdfLines(po.vendorAddress, 42).slice(0, 3);
+  const deliveryAddrLines = wrapPdfLines(po.deliveryAddress, 42).slice(0, 2);
+  const projectText = project ? `${project.code} ${project.name}` : 'Company Overhead';
+  const projectLines = wrapPdfLines(projectText, 24).slice(0, 3);
+
+  const leftNeedH =
+    38 +
+    (po.vendorContact ? 12 : 0) +
+    vendorAddrLines.length * 11 +
+    (deliveryAddrLines.length > 0 ? 16 + deliveryAddrLines.length * 11 : 0);
+  const rightNeedH = 34 + 3 * 14 + Math.max(1, projectLines.length) * 11 + 8;
+  const boxH = Math.max(88, leftNeedH, rightNeedH);
 
   drawRect(margin, y - boxH, leftBoxW, boxH, LIGHT_BG, BORDER, 0.6);
   drawRect(rightBoxX, y - boxH, rightBoxW, boxH, LIGHT_BG, BORDER, 0.6);
@@ -272,18 +288,22 @@ function buildPurchaseOrderPdfBuffer(params: { company: any; project?: any; po: 
   }
 
   let ry = y - 14;
+  const valX = rightBoxX + 86;
   drawText(rightBoxX + 8, ry, 'ORDER DETAILS', 8, true, BLUE);
-  ry -= 14;
-  const metaRows: [string, string][] = [
+  ry -= 15;
+  const fixedMetaRows: [string, string][] = [
     ['Order Date:', po.orderDate || '-'],
     ['Expected Delivery:', po.expectedDeliveryDate || '-'],
     ['Category:', String(po.category || '-').replace(/_/g, ' ')],
-    ['Project:', project ? `${project.code} ${project.name}`.slice(0, 28) : 'Company Overhead'],
   ];
-  for (const [label, val] of metaRows) {
+  for (const [label, val] of fixedMetaRows) {
     drawText(rightBoxX + 8, ry, label, 8.5, false, MUTED);
-    drawTextRight(rightBoxX + rightBoxW - 8, ry, val, 8.5, true, DARK);
+    drawText(valX, ry, val, 8.5, true, DARK);
     ry -= 14;
+  }
+  drawText(rightBoxX + 8, ry, 'Project:', 8.5, false, MUTED);
+  for (let pi = 0; pi < projectLines.length; pi++) {
+    drawText(valX, ry - pi * 11, projectLines[pi], 8.5, true, DARK);
   }
 
   y -= boxH + 16;
@@ -387,25 +407,32 @@ function buildPurchaseOrderPdfBuffer(params: { company: any; project?: any; po: 
   }
 
   // --- SIGNATURE BLOCK ---
-  const sigY = Math.min(y - 24, 120);
+  const todayKl = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const sigY = Math.min(y - 24, 144);
   const sigW = (contentW - 36) / 2;
+  const rightSigX = margin + sigW + 36;
   drawLine(margin, sigY, margin + sigW, sigY, DARK, 0.6);
-  drawLine(margin + sigW + 36, sigY, pageW - margin, sigY, DARK, 0.6);
+  drawLine(rightSigX, sigY, pageW - margin, sigY, DARK, 0.6);
 
   drawText(margin, sigY - 12, 'Prepared by', 8.5, true, DARK);
   drawText(margin, sigY - 24, 'Name: Tay Wei Kiat', 8.5, false, MUTED);
-  drawText(margin, sigY - 36, 'Date:', 8.5, false, MUTED);
+  drawText(margin, sigY - 36, 'Position: Director', 8.5, false, MUTED);
+  drawText(margin, sigY - 48, `Date: ${todayKl}`, 8.5, false, MUTED);
 
-  drawText(margin + sigW + 36, sigY - 12, `Authorized by (${company?.name || ''})`, 8.5, true, DARK);
-  drawText(
-    margin + sigW + 36,
-    sigY - 24,
-    'Name: Tay Wei Kiat',
-    8.5,
-    false,
-    MUTED,
-  );
-  drawText(margin + sigW + 36, sigY - 36, 'Date & Company Stamp:', 8.5, false, MUTED);
+  let rSigY = sigY - 12;
+  drawText(rightSigX, rSigY, 'Authorized by', 8.5, true, DARK);
+  rSigY -= 11;
+  const authCompanyLines = wrapPdfLines(company?.name || '', 38).slice(0, 2);
+  for (const ln of authCompanyLines) {
+    drawText(rightSigX, rSigY, ln, 8, true, DARK);
+    rSigY -= 10;
+  }
+  rSigY -= 2;
+  drawText(rightSigX, rSigY, 'Name: Tay Wei Kiat', 8.5, false, MUTED);
+  rSigY -= 12;
+  drawText(rightSigX, rSigY, 'Position: Director', 8.5, false, MUTED);
+  rSigY -= 12;
+  drawText(rightSigX, rSigY, `Date & Company Stamp: ${todayKl}`, 8.5, false, MUTED);
 
   // Page numbers
   for (let p = 0; p < pages.length; p++) {
