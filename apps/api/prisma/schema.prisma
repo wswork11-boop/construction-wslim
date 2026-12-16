@@ -284,6 +284,7 @@ model Company {
   phone                      String?
   email                      String?
   logoFileId                 String?  @db.Uuid
+  signatureFileId            String?  @db.Uuid
   bankDetails                String?
   authorizedSignatoryName    String?
   authorizedSignatoryTitle   String?

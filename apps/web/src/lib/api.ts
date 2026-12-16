@@ -132,6 +132,7 @@ export async function apiUploadFile(
   file: File,
   purpose:
     | 'COMPANY_LOGO'
+    | 'COMPANY_SIGNATURE'
     | 'EXPENSE_RECEIPT'
     | 'DAILY_REPORT_PHOTO'
     | 'DILAPIDATION_PHOTO'

@@ -818,6 +818,7 @@ export class InMemoryDatabase {
           phone: d.phone ?? null,
           email: d.email ?? null,
           logoFileId: d.logoFileId ?? null,
+          signatureFileId: d.signatureFileId ?? null,
           bankDetails: d.bankDetails ?? null,
           defaultPaymentTermDays: d.defaultPaymentTermDays ?? 30,
           defaultRetentionPercent: toDecimal(d.defaultRetentionPercent ?? 10),

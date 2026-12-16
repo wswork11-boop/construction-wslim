@@ -25,6 +25,10 @@ const PURPOSE_RULES: Record<string, { allowedMime: string[]; maxSize: number }> 
     allowedMime: ['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml'],
     maxSize: 5 * 1024 * 1024, // 5 MB
   },
+  COMPANY_SIGNATURE: {
+    allowedMime: ['image/jpeg', 'image/png'],
+    maxSize: 5 * 1024 * 1024, // 5 MB
+  },
   EXPENSE_RECEIPT: {
     allowedMime: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
     maxSize: 15 * 1024 * 1024, // 15 MB

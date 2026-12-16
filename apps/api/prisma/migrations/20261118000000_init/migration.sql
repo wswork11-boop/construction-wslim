@@ -1446,6 +1446,7 @@ ALTER TABLE "SiteInstruction" ADD CONSTRAINT "SiteInstruction_createdById_fkey" 
 ALTER TABLE "Project" ADD COLUMN IF NOT EXISTS "remarks" TEXT;
 ALTER TABLE "Company" ADD COLUMN IF NOT EXISTS "authorizedSignatoryName" TEXT;
 ALTER TABLE "Company" ADD COLUMN IF NOT EXISTS "authorizedSignatoryTitle" TEXT;
+ALTER TABLE "Company" ADD COLUMN IF NOT EXISTS "signatureFileId" UUID;
 
 
 

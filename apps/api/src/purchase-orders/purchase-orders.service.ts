@@ -21,6 +21,7 @@ import { CompanyService } from '../company/company.service';
 import { SequenceService } from '../company/sequence.service';
 import { PdfService } from '../pdf/pdf.service';
 import { ExpensesService } from '../expenses/expenses.service';
+import { FilesService } from '../files/files.service';
 
 function formatDateOnly(val: Date | string | null | undefined): string | null {
   if (!val) return null;
@@ -44,6 +45,7 @@ export class PurchaseOrdersService {
     private readonly sequenceService: SequenceService,
     private readonly pdfService: PdfService,
     private readonly expensesService: ExpensesService,
+    private readonly filesService: FilesService,
   ) {}
 
   private async resolveTaxPercent(taxRateId?: string | null): Promise<string> {
@@ -763,10 +765,23 @@ export class PurchaseOrdersService {
       ? await this.prisma.project.findUnique({ where: { id: po.projectId } })
       : null;
 
+    let signatureImage: { buffer: Buffer; mimeType: string } | null = null;
+    if (company?.signatureFileId) {
+      try {
+        const loaded = await this.filesService.getLocalContent(company.signatureFileId);
+        if (loaded.buffer && loaded.buffer.byteLength > 0) {
+          signatureImage = { buffer: loaded.buffer, mimeType: loaded.mimeType };
+        }
+      } catch {
+        signatureImage = null;
+      }
+    }
+
     return this.pdfService.renderPurchaseOrderPdf({
       company,
       project,
       po,
+      signatureImage,
     });
   }
 }

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import * as zlib from 'zlib';
 
 function escapeHtml(str: string | null | undefined): string {
   if (!str) return '';
@@ -72,46 +73,312 @@ function approxWidth(text: string, fontSize: number, bold = false): number {
   return units * fontSize * (bold ? 1.06 : 1.0);
 }
 
-function buildMultiPagePdf(pageStreams: string[]): Buffer {
+interface PdfImageXObject {
+  width: number;
+  height: number;
+  colorSpace: 'DeviceRGB' | 'DeviceGray';
+  filter: 'DCTDecode' | 'FlateDecode';
+  data: Buffer;
+  smaskData?: Buffer;
+}
+
+function parseJpegDimensions(buf: Buffer): { width: number; height: number } | null {
+  if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return null;
+  let i = 2;
+  while (i < buf.length - 1) {
+    if (buf[i] !== 0xff) {
+      i++;
+      continue;
+    }
+    const marker = buf[i + 1];
+    i += 2;
+    if (marker === 0xd8 || marker === 0xd9 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      continue;
+    }
+    if (i + 1 >= buf.length) break;
+    const segLen = buf.readUInt16BE(i);
+    if (
+      (marker >= 0xc0 && marker <= 0xc3) ||
+      (marker >= 0xc5 && marker <= 0xc7) ||
+      (marker >= 0xc9 && marker <= 0xcb) ||
+      (marker >= 0xcd && marker <= 0xcf)
+    ) {
+      if (i + 7 <= buf.length) {
+        const height = buf.readUInt16BE(i + 3);
+        const width = buf.readUInt16BE(i + 5);
+        return { width, height };
+      }
+    }
+    i += segLen;
+  }
+  return null;
+}
+
+function paethPredictor(a: number, b: number, c: number): number {
+  const p = a + b - c;
+  const pa = Math.abs(p - a);
+  const pb = Math.abs(p - b);
+  const pc = Math.abs(p - c);
+  if (pa <= pb && pa <= pc) return a;
+  if (pb <= pc) return b;
+  return c;
+}
+
+function decodePngToPdfImage(buf: Buffer): PdfImageXObject | null {
+  const PNG_SIG = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  if (buf.length < 33 || !buf.subarray(0, 8).equals(PNG_SIG)) return null;
+
+  let width = 0;
+  let height = 0;
+  let bitDepth = 8;
+  let colorType = 2;
+  let interlace = 0;
+  const idatChunks: Buffer[] = [];
+  let palette: Buffer | null = null;
+
+  let offset = 8;
+  while (offset + 12 <= buf.length) {
+    const length = buf.readUInt32BE(offset);
+    const type = buf.subarray(offset + 4, offset + 8).toString('ascii');
+    const dataStart = offset + 8;
+    const dataEnd = dataStart + length;
+    if (dataEnd > buf.length) break;
+
+    if (type === 'IHDR' && length >= 13) {
+      width = buf.readUInt32BE(dataStart);
+      height = buf.readUInt32BE(dataStart + 4);
+      bitDepth = buf[dataStart + 8];
+      colorType = buf[dataStart + 9];
+      interlace = buf[dataStart + 12];
+    } else if (type === 'PLTE') {
+      palette = buf.subarray(dataStart, dataEnd);
+    } else if (type === 'IDAT') {
+      idatChunks.push(buf.subarray(dataStart, dataEnd));
+    } else if (type === 'IEND') {
+      break;
+    }
+    offset = dataEnd + 4; // skip CRC
+  }
+
+  if (!width || !height || bitDepth !== 8 || interlace !== 0 || idatChunks.length === 0) {
+    return null;
+  }
+
+  let bpp = 3;
+  if (colorType === 0) bpp = 1; // Grayscale
+  else if (colorType === 2) bpp = 3; // RGB
+  else if (colorType === 3) bpp = 1; // Indexed
+  else if (colorType === 4) bpp = 2; // Grayscale + Alpha
+  else if (colorType === 6) bpp = 4; // RGBA
+  else return null;
+
+  let inflated: Buffer;
+  try {
+    inflated = zlib.inflateSync(Buffer.concat(idatChunks));
+  } catch {
+    return null;
+  }
+
+  const stride = width * bpp;
+  if (inflated.length < height * (stride + 1)) return null;
+
+  const raw = Buffer.alloc(height * stride);
+  for (let y = 0; y < height; y++) {
+    const filter = inflated[y * (stride + 1)];
+    const rowStart = y * (stride + 1) + 1;
+    const outStart = y * stride;
+    for (let x = 0; x < stride; x++) {
+      const byte = inflated[rowStart + x];
+      const a = x >= bpp ? raw[outStart + x - bpp] : 0;
+      const b = y > 0 ? raw[outStart - stride + x] : 0;
+      const c = x >= bpp && y > 0 ? raw[outStart - stride + x - bpp] : 0;
+      let val = byte;
+      if (filter === 1) val = (byte + a) & 0xff;
+      else if (filter === 2) val = (byte + b) & 0xff;
+      else if (filter === 3) val = (byte + ((a + b) >> 1)) & 0xff;
+      else if (filter === 4) val = (byte + paethPredictor(a, b, c)) & 0xff;
+      raw[outStart + x] = val;
+    }
+  }
+
+  if (colorType === 2) {
+    return {
+      width,
+      height,
+      colorSpace: 'DeviceRGB',
+      filter: 'FlateDecode',
+      data: zlib.deflateSync(raw),
+    };
+  }
+  if (colorType === 0) {
+    return {
+      width,
+      height,
+      colorSpace: 'DeviceGray',
+      filter: 'FlateDecode',
+      data: zlib.deflateSync(raw),
+    };
+  }
+  if (colorType === 3 && palette) {
+    const rgb = Buffer.alloc(width * height * 3);
+    for (let p = 0; p < width * height; p++) {
+      const idx = raw[p] * 3;
+      rgb[p * 3] = palette[idx] ?? 0;
+      rgb[p * 3 + 1] = palette[idx + 1] ?? 0;
+      rgb[p * 3 + 2] = palette[idx + 2] ?? 0;
+    }
+    return {
+      width,
+      height,
+      colorSpace: 'DeviceRGB',
+      filter: 'FlateDecode',
+      data: zlib.deflateSync(rgb),
+    };
+  }
+  if (colorType === 6) {
+    const rgb = Buffer.alloc(width * height * 3);
+    const alpha = Buffer.alloc(width * height);
+    for (let p = 0; p < width * height; p++) {
+      rgb[p * 3] = raw[p * 4];
+      rgb[p * 3 + 1] = raw[p * 4 + 1];
+      rgb[p * 3 + 2] = raw[p * 4 + 2];
+      alpha[p] = raw[p * 4 + 3];
+    }
+    return {
+      width,
+      height,
+      colorSpace: 'DeviceRGB',
+      filter: 'FlateDecode',
+      data: zlib.deflateSync(rgb),
+      smaskData: zlib.deflateSync(alpha),
+    };
+  }
+  if (colorType === 4) {
+    const gray = Buffer.alloc(width * height);
+    const alpha = Buffer.alloc(width * height);
+    for (let p = 0; p < width * height; p++) {
+      gray[p] = raw[p * 2];
+      alpha[p] = raw[p * 2 + 1];
+    }
+    return {
+      width,
+      height,
+      colorSpace: 'DeviceGray',
+      filter: 'FlateDecode',
+      data: zlib.deflateSync(gray),
+      smaskData: zlib.deflateSync(alpha),
+    };
+  }
+  return null;
+}
+
+function decodePdfImage(
+  img?: { buffer: Buffer; mimeType: string } | null,
+): PdfImageXObject | null {
+  if (!img || !img.buffer || img.buffer.length === 0) return null;
+  if (img.mimeType === 'image/jpeg' || (img.buffer[0] === 0xff && img.buffer[1] === 0xd8)) {
+    const dims = parseJpegDimensions(img.buffer);
+    if (!dims) return null;
+    return {
+      width: dims.width,
+      height: dims.height,
+      colorSpace: 'DeviceRGB',
+      filter: 'DCTDecode',
+      data: img.buffer,
+    };
+  }
+  if (img.mimeType === 'image/png' || img.buffer[0] === 0x89) {
+    return decodePngToPdfImage(img.buffer);
+  }
+  return null;
+}
+
+function buildMultiPagePdf(pageStreams: string[], sigImage?: PdfImageXObject | null): Buffer {
   // Objects:
   // 1: Catalog
   // 2: Pages
   // 3: Font F1 (Helvetica)
   // 4: Font F2 (Helvetica-Bold)
-  // 5..: Pairs of (Page obj, Content stream obj)
-  const objects: string[] = [];
+  // 5..: Pairs of (Page obj, Content stream obj), followed optionally by Image XObject (+ SMask)
+  const objects: Buffer[] = [];
   const pageObjIds: number[] = [];
 
   for (let i = 0; i < pageStreams.length; i++) {
     pageObjIds.push(5 + i * 2);
   }
 
-  objects.push('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  const imgObjId = sigImage ? 5 + pageStreams.length * 2 : null;
+  const smaskObjId = sigImage?.smaskData && imgObjId ? imgObjId + 1 : null;
+  const xObjRes = imgObjId ? ` /XObject << /Im1 ${imgObjId} 0 R >>` : '';
+
+  objects.push(Buffer.from('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n', 'utf8'));
   objects.push(
-    `2 0 obj\n<< /Type /Pages /Kids [${pageObjIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pageObjIds.length} >>\nendobj\n`,
+    Buffer.from(
+      `2 0 obj\n<< /Type /Pages /Kids [${pageObjIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pageObjIds.length} >>\nendobj\n`,
+      'utf8',
+    ),
   );
-  objects.push('3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n');
-  objects.push('4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n');
+  objects.push(
+    Buffer.from('3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n', 'utf8'),
+  );
+  objects.push(
+    Buffer.from(
+      '4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n',
+      'utf8',
+    ),
+  );
 
   for (let i = 0; i < pageStreams.length; i++) {
     const pageId = 5 + i * 2;
     const contentId = pageId + 1;
-    const stream = pageStreams[i];
-    const len = Buffer.byteLength(stream, 'utf8');
+    const streamBuf = Buffer.from(pageStreams[i], 'utf8');
     objects.push(
-      `${pageId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ${contentId} 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>\nendobj\n`,
+      Buffer.from(
+        `${pageId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ${contentId} 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${xObjRes} >> >>\nendobj\n`,
+        'utf8',
+      ),
     );
     objects.push(
-      `${contentId} 0 obj\n<< /Length ${len} >>\nstream\n${stream}\nendstream\nendobj\n`,
+      Buffer.concat([
+        Buffer.from(`${contentId} 0 obj\n<< /Length ${streamBuf.length} >>\nstream\n`, 'utf8'),
+        streamBuf,
+        Buffer.from('\nendstream\nendobj\n', 'utf8'),
+      ]),
     );
   }
 
-  const header = '%PDF-1.4\n';
+  if (sigImage && imgObjId) {
+    const smaskRef = smaskObjId ? ` /SMask ${smaskObjId} 0 R` : '';
+    objects.push(
+      Buffer.concat([
+        Buffer.from(
+          `${imgObjId} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${sigImage.width} /Height ${sigImage.height} /ColorSpace /${sigImage.colorSpace} /BitsPerComponent 8 /Filter /${sigImage.filter}${smaskRef} /Length ${sigImage.data.length} >>\nstream\n`,
+          'utf8',
+        ),
+        sigImage.data,
+        Buffer.from('\nendstream\nendobj\n', 'utf8'),
+      ]),
+    );
+    if (sigImage.smaskData && smaskObjId) {
+      objects.push(
+        Buffer.concat([
+          Buffer.from(
+            `${smaskObjId} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${sigImage.width} /Height ${sigImage.height} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length ${sigImage.smaskData.length} >>\nstream\n`,
+            'utf8',
+          ),
+          sigImage.smaskData,
+          Buffer.from('\nendstream\nendobj\n', 'utf8'),
+        ]),
+      );
+    }
+  }
+
+  const header = Buffer.from('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n', 'binary');
   const offsets: number[] = [0];
-  let cursor = Buffer.byteLength(header, 'utf8');
+  let cursor = header.length;
   for (const obj of objects) {
     offsets.push(cursor);
-    cursor += Buffer.byteLength(obj, 'utf8');
+    cursor += obj.length;
   }
 
   const xrefStart = cursor;
@@ -121,11 +388,17 @@ function buildMultiPagePdf(pageStreams: string[]): Buffer {
   }
   const trailer = `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF\n`;
 
-  return Buffer.from(header + objects.join('') + xrefLines.join('') + trailer, 'utf8');
+  return Buffer.concat([header, ...objects, Buffer.from(xrefLines.join('') + trailer, 'utf8')]);
 }
 
-function buildPurchaseOrderPdfBuffer(params: { company: any; project?: any; po: any }): Buffer {
-  const { company, project, po } = params;
+function buildPurchaseOrderPdfBuffer(params: {
+  company: any;
+  project?: any;
+  po: any;
+  signatureImage?: { buffer: Buffer; mimeType: string } | null;
+}): Buffer {
+  const { company, project, po, signatureImage } = params;
+  const decodedSig = decodePdfImage(signatureImage);
   const pageW = 595;
   const margin = 40;
   const contentW = pageW - margin * 2; // 515
@@ -413,8 +686,20 @@ function buildPurchaseOrderPdfBuffer(params: { company: any; project?: any; po: 
 
   // --- SIGNATURE BLOCK ---
   const todayKl = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const sigY = Math.min(y - 24, 144);
+  const sigY = Math.min(y - (decodedSig ? 60 : 24), 144);
   const sigW = (contentW - 36) / 2;
+
+  if (decodedSig) {
+    const maxW = 140;
+    const maxH = 48;
+    const scale = Math.min(maxW / decodedSig.width, maxH / decodedSig.height);
+    const drawW = decodedSig.width * scale;
+    const drawH = decodedSig.height * scale;
+    ops.push(
+      `q ${drawW.toFixed(1)} 0 0 ${drawH.toFixed(1)} ${margin.toFixed(1)} ${(sigY + 4).toFixed(1)} cm /Im1 Do Q`,
+    );
+  }
+
   drawLine(margin, sigY, margin + sigW, sigY, DARK, 0.6);
 
   let sigTextY = sigY - 12;
@@ -441,7 +726,10 @@ function buildPurchaseOrderPdfBuffer(params: { company: any; project?: any; po: 
     pOps.push(`0.5 0.54 0.6 rg BT /F1 8 Tf ${margin} 24 Td (${foot}) Tj ET`);
   }
 
-  return buildMultiPagePdf(pages.map((p) => p.join('\n')));
+  return buildMultiPagePdf(
+    pages.map((p) => p.join('\n')),
+    decodedSig,
+  );
 }
 
 function buildMinimalPdfBuffer(title: string, htmlContent: string): Buffer {
@@ -954,7 +1242,12 @@ export class PdfService {
 </html>`;
   }
 
-  async renderPurchaseOrderPdf(params: { company: any; project?: any; po: any }): Promise<Buffer> {
+  async renderPurchaseOrderPdf(params: {
+    company: any;
+    project?: any;
+    po: any;
+    signatureImage?: { buffer: Buffer; mimeType: string } | null;
+  }): Promise<Buffer> {
     return buildPurchaseOrderPdfBuffer(params);
   }
 

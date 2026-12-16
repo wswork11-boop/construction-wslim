@@ -10,6 +10,7 @@ export const CompanySettingsPage: React.FC = () => {
   const [companies, setCompanies] = useState<any[]>([]);
   const [company, setCompany] = useState<any>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [uploadingSignature, setUploadingSignature] = useState(false);
   const [showNewCompany, setShowNewCompany] = useState(false);
   const [newCompCode, setNewCompCode] = useState('');
   const [newCompName, setNewCompName] = useState('');
@@ -141,6 +142,46 @@ export const CompanySettingsPage: React.FC = () => {
     } finally {
       setUploadingLogo(false);
       e.target.value = '';
+    }
+  };
+
+  const handleSignatureUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !company) return;
+    setUploadingSignature(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const uploaded = await apiUploadFile(file, 'COMPANY_SIGNATURE');
+      const updated = await apiFetch(`/companies/${company.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ signatureFileId: uploaded.fileId }),
+      });
+      setCompany(updated);
+      await loadData(updated.id);
+      setMessage(`Uploaded and saved director signature for ${updated.name}.`);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setUploadingSignature(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleRemoveSignature = async () => {
+    if (!company) return;
+    setError(null);
+    setMessage(null);
+    try {
+      const updated = await apiFetch(`/companies/${company.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ signatureFileId: null }),
+      });
+      setCompany(updated);
+      await loadData(updated.id);
+      setMessage(`Removed director signature for ${updated.name}.`);
+    } catch (err: any) {
+      setError(err.message);
     }
   };
 
@@ -428,6 +469,59 @@ export const CompanySettingsPage: React.FC = () => {
                     onChange={handleLogoUpload}
                   />
                   {uploadingLogo && <div className="small muted">Uploading to S3 bucket...</div>}
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="field" style={{ marginTop: 12 }}>
+            <label>Director / Authorized Signature Photo (PNG or JPG, printed on PO)</label>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 6, flexWrap: 'wrap' }}>
+              {company.signatureFileId ? (
+                <img
+                  src={getFileContentUrl(company.signatureFileId)}
+                  alt={`${company.name} signature`}
+                  style={{
+                    height: 54,
+                    maxWidth: 180,
+                    objectFit: 'contain',
+                    border: '1px solid var(--line)',
+                    borderRadius: 6,
+                    padding: 4,
+                    background: '#fff',
+                  }}
+                />
+              ) : (
+                <div
+                  className="small muted"
+                  style={{
+                    padding: '12px 16px',
+                    border: '1px dashed var(--line)',
+                    borderRadius: 6,
+                    background: '#fafbfc',
+                  }}
+                >
+                  No signature photo uploaded yet
+                </div>
+              )}
+              {isOwner && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg"
+                    disabled={uploadingSignature}
+                    onChange={handleSignatureUpload}
+                  />
+                  {uploadingSignature && <div className="small muted">Uploading signature...</div>}
+                  {company.signatureFileId && (
+                    <button
+                      type="button"
+                      className="btn sm"
+                      onClick={handleRemoveSignature}
+                      style={{ alignSelf: 'flex-start' }}
+                    >
+                      Remove Signature
+                    </button>
+                  )}
                 </div>
               )}
             </div>

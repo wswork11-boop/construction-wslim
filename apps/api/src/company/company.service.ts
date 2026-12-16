@@ -36,6 +36,7 @@ export class CompanyService {
       phone: company.phone ?? null,
       email: company.email ?? null,
       logoFileId: company.logoFileId ?? null,
+      signatureFileId: company.signatureFileId ?? null,
       bankDetails: company.bankDetails ?? null,
       authorizedSignatoryName: company.authorizedSignatoryName ?? null,
       authorizedSignatoryTitle: company.authorizedSignatoryTitle ?? null,
@@ -167,6 +168,7 @@ export class CompanyService {
           phone: dto.phone ?? null,
           email: dto.email ?? null,
           logoFileId: dto.logoFileId ?? null,
+          signatureFileId: dto.signatureFileId ?? null,
           bankDetails: dto.bankDetails ?? null,
           authorizedSignatoryName: dto.authorizedSignatoryName?.trim() || null,
           authorizedSignatoryTitle: dto.authorizedSignatoryTitle?.trim() || null,
@@ -236,6 +238,7 @@ export class CompanyService {
         ...(dto.phone !== undefined ? { phone: dto.phone } : {}),
         ...(dto.email !== undefined ? { email: dto.email } : {}),
         ...(dto.logoFileId !== undefined ? { logoFileId: dto.logoFileId } : {}),
+        ...(dto.signatureFileId !== undefined ? { signatureFileId: dto.signatureFileId } : {}),
         ...(dto.bankDetails !== undefined ? { bankDetails: dto.bankDetails } : {}),
         ...(dto.defaultPaymentTermDays !== undefined
           ? { defaultPaymentTermDays: dto.defaultPaymentTermDays }
