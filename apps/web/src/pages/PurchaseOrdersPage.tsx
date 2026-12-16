@@ -693,7 +693,8 @@ export const PurchaseOrdersPage: React.FC = () => {
                     {selectedPo.project
                       ? `${selectedPo.project.code} ${selectedPo.project.name}`
                       : 'Overhead'}{' '}
-                    &middot; Order Date: {selectedPo.orderDate}
+                    &middot; Order Date: {selectedPo.orderDate} &middot; Created by:{' '}
+                    {selectedPo.createdBy?.name || '-'}
                   </div>
                 </div>
                 <span className="sp" />

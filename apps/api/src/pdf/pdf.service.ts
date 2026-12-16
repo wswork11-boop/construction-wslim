@@ -393,7 +393,7 @@ function buildPurchaseOrderPdfBuffer(params: { company: any; project?: any; po: 
   drawLine(margin + sigW + 36, sigY, pageW - margin, sigY, DARK, 0.6);
 
   drawText(margin, sigY - 12, 'Prepared by', 8.5, true, DARK);
-  drawText(margin, sigY - 24, `Name: ${po.createdBy?.name || ''}`, 8.5, false, MUTED);
+  drawText(margin, sigY - 24, 'Name: Tay Wei Kiat', 8.5, false, MUTED);
   drawText(margin, sigY - 36, 'Date:', 8.5, false, MUTED);
 
   drawText(margin + sigW + 36, sigY - 12, `Authorized by (${company?.name || ''})`, 8.5, true, DARK);
@@ -920,7 +920,7 @@ export class PdfService {
   </div>
   ${po.notes ? `<p><b>Notes / Terms:</b> ${escapeHtml(po.notes)}</p>` : ''}
   <div class="sign">
-    <div>Prepared by<br><br><br>${escapeHtml(po.createdBy?.name || '')}<br>Date:</div>
+    <div>Prepared by<br><br><br>Name: Tay Wei Kiat<br>Date:</div>
     <div>Authorized by (${escapeHtml(company?.name || '')})<br><br><br>Name: Tay Wei Kiat<br>Date:</div>
   </div>
 </div>
