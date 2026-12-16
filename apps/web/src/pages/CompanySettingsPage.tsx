@@ -327,6 +327,25 @@ export const CompanySettingsPage: React.FC = () => {
                 onChange={(e) => setCompany({ ...company, msicCode: e.target.value })}
               />
             </div>
+            <div className="field">
+              <label>Phone</label>
+              <input
+                disabled={!isOwner}
+                placeholder="e.g. 07-350 1234"
+                value={company.phone || ''}
+                onChange={(e) => setCompany({ ...company, phone: e.target.value })}
+              />
+            </div>
+            <div className="field">
+              <label>Email</label>
+              <input
+                type="email"
+                disabled={!isOwner}
+                placeholder="e.g. accounts@company.com.my"
+                value={company.email || ''}
+                onChange={(e) => setCompany({ ...company, email: e.target.value })}
+              />
+            </div>
           </div>
           <div className="field">
             <label>Address</label>
