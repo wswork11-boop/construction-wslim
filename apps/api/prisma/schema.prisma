@@ -285,6 +285,8 @@ model Company {
   email                      String?
   logoFileId                 String?  @db.Uuid
   bankDetails                String?
+  authorizedSignatoryName    String?
+  authorizedSignatoryTitle   String?
   defaultPaymentTermDays     Int      @default(30)
   defaultRetentionPercent    Decimal  @default(10) @db.Decimal(5, 2)
   defaultRetentionCapPercent Decimal  @default(5) @db.Decimal(5, 2)

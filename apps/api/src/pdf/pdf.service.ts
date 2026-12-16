@@ -426,9 +426,11 @@ function buildPurchaseOrderPdfBuffer(params: { company: any; project?: any; po: 
     sigTextY -= 10;
   }
   sigTextY -= 2;
-  drawText(margin, sigTextY, 'Name: Tay Wei Kiat', 8.5, false, MUTED);
+  const sigName = company?.authorizedSignatoryName?.trim() || 'Tay Wei Kiat';
+  const sigTitle = company?.authorizedSignatoryTitle?.trim() || 'Director';
+  drawText(margin, sigTextY, `Name: ${sigName}`, 8.5, false, MUTED);
   sigTextY -= 12;
-  drawText(margin, sigTextY, 'Position: Director', 8.5, false, MUTED);
+  drawText(margin, sigTextY, `Position: ${sigTitle}`, 8.5, false, MUTED);
   sigTextY -= 12;
   drawText(margin, sigTextY, `Date & Company Stamp: ${todayKl}`, 8.5, false, MUTED);
 

@@ -37,6 +37,8 @@ export class CompanyService {
       email: company.email ?? null,
       logoFileId: company.logoFileId ?? null,
       bankDetails: company.bankDetails ?? null,
+      authorizedSignatoryName: company.authorizedSignatoryName ?? null,
+      authorizedSignatoryTitle: company.authorizedSignatoryTitle ?? null,
       defaultPaymentTermDays: company.defaultPaymentTermDays,
       defaultRetentionPercent: formatPercent(company.defaultRetentionPercent),
       defaultRetentionCapPercent: formatPercent(company.defaultRetentionCapPercent),
@@ -166,6 +168,8 @@ export class CompanyService {
           email: dto.email ?? null,
           logoFileId: dto.logoFileId ?? null,
           bankDetails: dto.bankDetails ?? null,
+          authorizedSignatoryName: dto.authorizedSignatoryName?.trim() || null,
+          authorizedSignatoryTitle: dto.authorizedSignatoryTitle?.trim() || null,
           defaultPaymentTermDays: dto.defaultPaymentTermDays ?? 30,
           defaultRetentionPercent: dto.defaultRetentionPercent ?? '10.00',
           defaultRetentionCapPercent: dto.defaultRetentionCapPercent ?? '5.00',
@@ -235,6 +239,12 @@ export class CompanyService {
         ...(dto.bankDetails !== undefined ? { bankDetails: dto.bankDetails } : {}),
         ...(dto.defaultPaymentTermDays !== undefined
           ? { defaultPaymentTermDays: dto.defaultPaymentTermDays }
+          : {}),
+        ...(dto.authorizedSignatoryName !== undefined
+          ? { authorizedSignatoryName: dto.authorizedSignatoryName?.trim() || null }
+          : {}),
+        ...(dto.authorizedSignatoryTitle !== undefined
+          ? { authorizedSignatoryTitle: dto.authorizedSignatoryTitle?.trim() || null }
           : {}),
         ...(dto.defaultRetentionPercent !== undefined
           ? { defaultRetentionPercent: dto.defaultRetentionPercent }

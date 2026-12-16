@@ -70,6 +70,8 @@ export const CompanySettingsPage: React.FC = () => {
           email: company.email || null,
           logoFileId: company.logoFileId || null,
           bankDetails: company.bankDetails || null,
+          authorizedSignatoryName: company.authorizedSignatoryName || null,
+          authorizedSignatoryTitle: company.authorizedSignatoryTitle || null,
           defaultPaymentTermDays: Number(company.defaultPaymentTermDays),
           defaultRetentionPercent: company.defaultRetentionPercent,
           defaultRetentionCapPercent: company.defaultRetentionCapPercent,
@@ -344,6 +346,28 @@ export const CompanySettingsPage: React.FC = () => {
                 placeholder="e.g. accounts@company.com.my"
                 value={company.email || ''}
                 onChange={(e) => setCompany({ ...company, email: e.target.value })}
+              />
+            </div>
+            <div className="field">
+              <label>Authorized Signatory Name (printed on PO)</label>
+              <input
+                disabled={!isOwner}
+                placeholder="e.g. Tay Wei Kiat"
+                value={company.authorizedSignatoryName || ''}
+                onChange={(e) =>
+                  setCompany({ ...company, authorizedSignatoryName: e.target.value })
+                }
+              />
+            </div>
+            <div className="field">
+              <label>Signatory Position / Title</label>
+              <input
+                disabled={!isOwner}
+                placeholder="e.g. Director"
+                value={company.authorizedSignatoryTitle || ''}
+                onChange={(e) =>
+                  setCompany({ ...company, authorizedSignatoryTitle: e.target.value })
+                }
               />
             </div>
           </div>

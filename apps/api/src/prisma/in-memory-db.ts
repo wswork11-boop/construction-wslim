@@ -1522,6 +1522,8 @@ export class InMemoryDatabase {
           email: d.email ?? null,
           address: d.address ?? null,
           bankDetails: d.bankDetails ?? null,
+          authorizedSignatoryName: d.authorizedSignatoryName ?? null,
+          authorizedSignatoryTitle: d.authorizedSignatoryTitle ?? null,
           defaultPaymentTermDays: Number(d.defaultPaymentTermDays ?? 30),
           isActive: d.isActive ?? true,
           createdAt: d.createdAt ?? now(),

@@ -1444,6 +1444,8 @@ ALTER TABLE "SiteInstruction" ADD CONSTRAINT "SiteInstruction_attachmentFileId_f
 ALTER TABLE "SiteInstruction" ADD CONSTRAINT "SiteInstruction_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 ALTER TABLE "Project" ADD COLUMN IF NOT EXISTS "remarks" TEXT;
+ALTER TABLE "Company" ADD COLUMN IF NOT EXISTS "authorizedSignatoryName" TEXT;
+ALTER TABLE "Company" ADD COLUMN IF NOT EXISTS "authorizedSignatoryTitle" TEXT;
 
 
 
