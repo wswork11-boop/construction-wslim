@@ -209,11 +209,17 @@ function buildPurchaseOrderPdfBuffer(params: { company: any; project?: any; po: 
   const WHITE: [number, number, number] = [1, 1, 1];
 
   // --- HEADER ---
-  let y = 800;
-  drawText(margin, y, company?.name || 'Company Name', 14, true, DARK);
-  drawTextRight(pageW - margin, y, 'PURCHASE ORDER', 18, true, BLUE);
+  let y = 802;
+  const compNameLines = wrapPdfLines(company?.name || 'Company Name', 32).slice(0, 2);
+  drawTextRight(pageW - margin, y, 'PURCHASE ORDER', 17, true, BLUE);
+  drawTextRight(pageW - margin, y - 16, `${po.number || ''}`, 10.5, true, DARK);
+  drawTextRight(pageW - margin, y - 29, `Status: ${po.status || 'DRAFT'}`, 8.5, true, BLUE);
 
-  y -= 15;
+  for (const ln of compNameLines) {
+    drawText(margin, y, ln, 12.5, true, DARK);
+    y -= 15;
+  }
+
   const regLine = [
     company?.registrationNo ? `Reg. No: ${company.registrationNo}` : '',
     company?.tin ? `TIN: ${company.tin}` : '',
@@ -221,11 +227,11 @@ function buildPurchaseOrderPdfBuffer(params: { company: any; project?: any; po: 
   ]
     .filter(Boolean)
     .join('  |  ');
-  if (regLine) drawText(margin, y, regLine, 8.5, false, MUTED);
-  drawTextRight(pageW - margin, y, `${po.number || ''}`, 11, true, DARK);
-
-  y -= 12;
-  const compAddrLines = wrapPdfLines(company?.address, 55).slice(0, 2);
+  if (regLine) {
+    drawText(margin, y, regLine, 8.5, false, MUTED);
+    y -= 12;
+  }
+  const compAddrLines = wrapPdfLines(company?.address, 54).slice(0, 3);
   for (const ln of compAddrLines) {
     drawText(margin, y, ln, 8.5, false, MUTED);
     y -= 11;
@@ -237,9 +243,8 @@ function buildPurchaseOrderPdfBuffer(params: { company: any; project?: any; po: 
     drawText(margin, y, compContact, 8.5, false, MUTED);
     y -= 11;
   }
-  drawTextRight(pageW - margin, 772, `Status: ${po.status || 'DRAFT'}`, 8.5, true, BLUE);
 
-  y = Math.min(y, 744);
+  y = Math.min(y - 2, 744);
   drawLine(margin, y, pageW - margin, y, BLUE, 1.8);
   y -= 14;
 
@@ -251,7 +256,7 @@ function buildPurchaseOrderPdfBuffer(params: { company: any; project?: any; po: 
   const vendorAddrLines = wrapPdfLines(po.vendorAddress, 42).slice(0, 3);
   const deliveryAddrLines = wrapPdfLines(po.deliveryAddress, 42).slice(0, 2);
   const projectText = project ? `${project.code} ${project.name}` : 'Company Overhead';
-  const projectLines = wrapPdfLines(projectText, 24).slice(0, 3);
+  const projectLines = wrapPdfLines(projectText, 25);
 
   const leftNeedH =
     38 +
