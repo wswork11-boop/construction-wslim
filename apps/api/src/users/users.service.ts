@@ -177,7 +177,7 @@ export class UsersService {
     );
     const primaryCompanyId = dto.companyId ?? companyIds[0] ?? null;
 
-    let resolvedCompanyName = dto.companyName?.trim() || null;
+    const resolvedCompanyName = dto.companyName?.trim() || null;
     if (primaryCompanyId) {
       const comp = await this.prisma.company.findUnique({ where: { id: primaryCompanyId } });
       if (!comp) {

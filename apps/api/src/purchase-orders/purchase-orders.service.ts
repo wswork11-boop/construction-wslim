@@ -270,7 +270,7 @@ export class PurchaseOrdersService {
   }
 
   private async resolveVendorFields(dto: PurchaseOrderInput) {
-    let vendorId = dto.vendorId ?? null;
+    const vendorId = dto.vendorId ?? null;
     let vendorName = dto.vendorName?.trim() || '';
     let vendorContact = dto.vendorContact?.trim() || null;
     let vendorAddress = dto.vendorAddress?.trim() || null;
