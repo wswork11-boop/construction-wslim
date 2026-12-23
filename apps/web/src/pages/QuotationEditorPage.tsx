@@ -1,6 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { QuotationCalculator } from '@construction/shared';
+import {
+  buildPresetSection,
+  formatMoneyWithCommas,
+  parseQuotationTermsSections,
+  QUOTATION_BOTTOM_SECTION_PRESETS,
+  QuotationBottomSection,
+  QuotationCalculator,
+  serializeQuotationTermsSections,
+} from '@construction/shared';
 import { apiFetch, resolveFileUrl } from '../lib/api';
 import { activeProjectStore } from '../lib/active-project';
 
@@ -37,8 +45,8 @@ export const QuotationEditorPage: React.FC = () => {
   const [title, setTitle] = useState('');
   const [issueDate, setIssueDate] = useState(new Date().toISOString().slice(0, 10));
   const [validUntil, setValidUntil] = useState('');
-  const [terms, setTerms] = useState(
-    '1. Payment by progress claim, 30 days from invoice date.\n2. 10% retention, limit 5% of contract sum.',
+  const [bottomSections, setBottomSections] = useState<QuotationBottomSection[]>(() =>
+    QUOTATION_BOTTOM_SECTION_PRESETS.map((p) => buildPresetSection(p.key, '1000.00')!).filter(Boolean),
   );
   const [discountAmount, setDiscountAmount] = useState('0.00');
   const [sections, setSections] = useState<EditableSection[]>([
@@ -81,7 +89,7 @@ export const QuotationEditorPage: React.FC = () => {
       setTitle(q.title);
       setIssueDate(q.issueDate || '');
       setValidUntil(q.validUntil || '');
-      setTerms(q.terms || '');
+      setBottomSections(parseQuotationTermsSections(q.terms));
       setDiscountAmount(q.discountAmount || '0.00');
       setSections(
         (q.sections || []).map((s: any) => ({
@@ -141,7 +149,7 @@ export const QuotationEditorPage: React.FC = () => {
     title,
     issueDate: issueDate || null,
     validUntil: validUntil || null,
-    terms: terms || null,
+    terms: serializeQuotationTermsSections(bottomSections) || null,
     discountAmount: Number(discountAmount || 0).toFixed(2),
     sections: sections.map((s) => ({
       id: s.id,
@@ -618,13 +626,220 @@ export const QuotationEditorPage: React.FC = () => {
           </div>
 
           <div className="card">
-            <label>Terms and conditions</label>
-            <textarea
-              rows={3}
-              disabled={!isEditable}
-              value={terms}
-              onChange={(e) => setTerms(e.target.value)}
-            />
+            <div className="top" style={{ marginBottom: 10 }}>
+              <h2 style={{ margin: 0 }}>Bottom Sections</h2>
+              <span className="sp" />
+              {isEditable && (
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn sm"
+                    onClick={() =>
+                      setBottomSections(
+                        QUOTATION_BOTTOM_SECTION_PRESETS.map((p) =>
+                          buildPresetSection(p.key, calculated.total),
+                        ).filter((s): s is QuotationBottomSection => Boolean(s)),
+                      )
+                    }
+                  >
+                    Select all presets
+                  </button>
+                  <button
+                    type="button"
+                    className="btn sm"
+                    onClick={() =>
+                      setBottomSections((prev) => [
+                        ...prev,
+                        {
+                          key: `custom_${Date.now()}`,
+                          title: 'Additional Notes',
+                          content: '',
+                        },
+                      ])
+                    }
+                  >
+                    + Custom section
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                gap: 8,
+                flexWrap: 'wrap',
+                marginBottom: 12,
+                paddingBottom: 10,
+                borderBottom: '1px solid var(--border, #e2e6ee)',
+              }}
+            >
+              {QUOTATION_BOTTOM_SECTION_PRESETS.map((preset) => {
+                const isSelected = bottomSections.some((s) => s.key === preset.key);
+                return (
+                  <label
+                    key={preset.key}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '4px 10px',
+                      borderRadius: 6,
+                      border: '1px solid var(--border, #d0d7e2)',
+                      background: isSelected ? 'var(--brand-soft, #eef4ff)' : 'transparent',
+                      cursor: isEditable ? 'pointer' : 'default',
+                      margin: 0,
+                      fontWeight: isSelected ? 600 : 400,
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      disabled={!isEditable}
+                      checked={isSelected}
+                      onChange={() => {
+                        if (!isEditable) return;
+                        if (isSelected) {
+                          setBottomSections((prev) => prev.filter((s) => s.key !== preset.key));
+                        } else {
+                          const created = buildPresetSection(preset.key, calculated.total);
+                          if (!created) return;
+                          setBottomSections((prev) => {
+                            const order = QUOTATION_BOTTOM_SECTION_PRESETS.map((p) => p.key);
+                            const next = [...prev, created];
+                            return next.sort((a, b) => {
+                              const ia = order.indexOf(a.key);
+                              const ib = order.indexOf(b.key);
+                              if (ia === -1 && ib === -1) return 0;
+                              if (ia === -1) return 1;
+                              if (ib === -1) return -1;
+                              return ia - ib;
+                            });
+                          });
+                        }
+                      }}
+                    />
+                    <span>{preset.title}</span>
+                  </label>
+                );
+              })}
+            </div>
+
+            {bottomSections.length === 0 ? (
+              <p className="small muted" style={{ margin: 0 }}>
+                No bottom sections selected. Tick any section above or click &ldquo;+ Custom section&rdquo; to include terms, scope, or remarks on the quotation PDF.
+              </p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {bottomSections.map((sec, idx) => (
+                  <div
+                    key={sec.key}
+                    style={{
+                      border: '1px solid var(--border, #e2e6ee)',
+                      borderRadius: 8,
+                      padding: 10,
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        marginBottom: 6,
+                      }}
+                    >
+                      <input
+                        style={{ flex: 1, fontWeight: 600 }}
+                        disabled={!isEditable}
+                        value={sec.title}
+                        placeholder="Section heading"
+                        onChange={(e) =>
+                          setBottomSections((prev) =>
+                            prev.map((s, i) => (i === idx ? { ...s, title: e.target.value } : s)),
+                          )
+                        }
+                      />
+                      {isEditable && sec.key === 'fees_and_payment' && (
+                        <button
+                          type="button"
+                          className="btn sm"
+                          title="Update RM amount in text to match current quotation total"
+                          onClick={() => {
+                            const formatted = formatMoneyWithCommas(calculated.total);
+                            setBottomSections((prev) =>
+                              prev.map((s, i) =>
+                                i === idx
+                                  ? {
+                                      ...s,
+                                      content: /RM\s*[\d,.]+/i.test(s.content)
+                                        ? s.content.replace(/RM\s*[\d,.]+/i, `RM ${formatted}`)
+                                        : s.content,
+                                    }
+                                  : s,
+                              ),
+                            );
+                          }}
+                        >
+                          Sync RM {formatMoneyWithCommas(calculated.total)}
+                        </button>
+                      )}
+                      {isEditable && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn sm"
+                            disabled={idx === 0}
+                            onClick={() =>
+                              setBottomSections((prev) => {
+                                if (idx === 0) return prev;
+                                const next = [...prev];
+                                [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                                return next;
+                              })
+                            }
+                          >
+                            &uarr;
+                          </button>
+                          <button
+                            type="button"
+                            className="btn sm"
+                            disabled={idx === bottomSections.length - 1}
+                            onClick={() =>
+                              setBottomSections((prev) => {
+                                if (idx === prev.length - 1) return prev;
+                                const next = [...prev];
+                                [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
+                                return next;
+                              })
+                            }
+                          >
+                            &darr;
+                          </button>
+                          <button
+                            type="button"
+                            className="btn sm"
+                            onClick={() =>
+                              setBottomSections((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                          >
+                            &times;
+                          </button>
+                        </>
+                      )}
+                    </div>
+                    <textarea
+                      rows={sec.key === 'scope_of_services' ? 8 : 4}
+                      disabled={!isEditable}
+                      value={sec.content}
+                      onChange={(e) =>
+                        setBottomSections((prev) =>
+                          prev.map((s, i) => (i === idx ? { ...s, content: e.target.value } : s)),
+                        )
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 

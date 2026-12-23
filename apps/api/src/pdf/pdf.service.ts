@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import * as zlib from 'zlib';
+import { parseQuotationTermsSections } from '@construction/shared';
 
 function escapeHtml(str: string | null | undefined): string {
   if (!str) return '';
@@ -825,6 +826,9 @@ export class PdfService {
   .num { text-align: right; }
   .sum { margin-left: auto; width: 82mm; margin-top: 4mm; border-collapse: collapse; }
   .sum tr.grand td { font-weight: 700; font-size: 12pt; border-top: .5mm solid #1a1f2b; background: #e8f0fc; }
+  .bottom-sec { margin-top: 5mm; page-break-inside: avoid; }
+  .bottom-sec h3 { margin: 0 0 2mm 0; font-size: 10.5pt; font-weight: 700; text-decoration: underline; }
+  .bottom-sec .body { margin: 0; white-space: pre-wrap; line-height: 1.45; }
   .sign { display: flex; justify-content: space-between; gap: 14mm; margin-top: 16mm; }
   .sign div { flex: 1; border-top: .3mm solid #1a1f2b; padding-top: 1.5mm; }
 </style>
@@ -868,10 +872,15 @@ export class PdfService {
     <tr><td>Tax</td><td class="num">${escapeHtml(quotation.taxAmount)}</td></tr>
     <tr class="grand"><td>Total (RM)</td><td class="num">${escapeHtml(quotation.total)}</td></tr>
   </table>
-  <div class="block">
-    <h3>Terms and conditions</h3>
-    <p>${escapeHtml(quotation.terms || '')}</p>
-  </div>
+  ${parseQuotationTermsSections(quotation.terms)
+    .map(
+      (sec) => `
+  <div class="bottom-sec">
+    <h3>${escapeHtml(sec.title)}</h3>
+    <div class="body">${escapeHtml(sec.content)}</div>
+  </div>`,
+    )
+    .join('')}
   <div class="sign">
     <div>For ${escapeHtml(company?.name || '')}<br><br><br>Name:<br>Date:</div>
     <div>Accepted by (client signature and company stamp)<br><br><br>Name:<br>Date:</div>

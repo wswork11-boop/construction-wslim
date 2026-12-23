@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildPresetSection,
   ClientCreateSchema,
   formatMoney,
   formatPercent,
@@ -7,11 +8,13 @@ import {
   formatQuantity,
   LoginRequestSchema,
   MoneySchema,
+  parseQuotationTermsSections,
   PercentSchema,
   ProjectCodeSchema,
   ProjectCreateSchema,
   QuantitySchema,
   roundMoney,
+  serializeQuotationTermsSections,
   sumMoney,
   UserCreateSchema,
 } from '../index';
@@ -82,5 +85,25 @@ describe('money helpers and Zod schemas', () => {
     expect(ProjectCodeSchema.safeParse('CB--P26').success).toBe(false);
     expect(formatProjectCode('CB-P-2026-0001', 'CB')).toBe('CB-P26-001');
     expect(formatProjectCode('P-2026-0014')).toBe('P26-014');
+  });
+
+  it('serializes and parses structured quotation bottom sections', () => {
+    const scope = buildPresetSection('scope_of_services')!;
+    const fees = buildPresetSection('fees_and_payment', '18000.00')!;
+    const remarks = buildPresetSection('remarks')!;
+
+    expect(fees.content).toContain('RM 18,000.00');
+    const serialized = serializeQuotationTermsSections([scope, fees, remarks]);
+    const parsed = parseQuotationTermsSections(serialized);
+    expect(parsed).toHaveLength(3);
+    expect(parsed[0].key).toBe('scope_of_services');
+    expect(parsed[1].key).toBe('fees_and_payment');
+    expect(parsed[2].key).toBe('remarks');
+
+    // Backward compatibility with legacy plain-text terms
+    const legacy = parseQuotationTermsSections('1. Net 30 days.');
+    expect(legacy).toEqual([
+      { key: 'legacy_terms', title: 'Terms and conditions', content: '1. Net 30 days.' },
+    ]);
   });
 });
