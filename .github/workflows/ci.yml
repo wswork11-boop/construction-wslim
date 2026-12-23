@@ -23,6 +23,8 @@ jobs:
         run: pnpm --filter @construction/api prisma:generate
       - name: Validate Prisma Schema
         run: pnpm --filter @construction/api prisma:validate
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/construction
       - name: Build packages
         run: pnpm build
       - name: Lint
