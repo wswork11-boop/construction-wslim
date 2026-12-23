@@ -122,7 +122,7 @@ describe('Spec 05 - Reports and Dashboard E2E', () => {
         clientId: client1Id,
         title: 'Main Renovation Contract',
         issueDate: '2026-11-02',
-        validUntil: '2026-12-02',
+        validUntil: '2099-12-31',
         discountAmount: '0.00',
         sections: [
           {
@@ -191,7 +191,7 @@ describe('Spec 05 - Reports and Dashboard E2E', () => {
         clientId: client2Id,
         title: 'Car Park Resurfacing',
         issueDate: '2026-11-05',
-        validUntil: '2026-12-31',
+        validUntil: '2099-12-31',
         discountAmount: '0.00',
         sections: [
           {
@@ -220,7 +220,7 @@ describe('Spec 05 - Reports and Dashboard E2E', () => {
         clientId: client2Id,
         title: 'Signage Structure',
         issueDate: '2026-11-06',
-        validUntil: '2026-12-31',
+        validUntil: '2099-12-31',
         discountAmount: '0.00',
         sections: [
           {

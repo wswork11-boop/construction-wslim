@@ -127,9 +127,9 @@ describe('Spec 08 - Multi-Company Profiles & Direct User-to-Project Assignment E
       .set('Authorization', `Bearer ${ownerToken}`)
       .send({});
     expect(issueRes.status).toBe(200);
-    expect(issueRes.body.supplierName).toBe('Contoh Maju Engineering Sdn Bhd');
-    expect(issueRes.body.supplierRegistrationNo).toBe('202401099887');
-    expect(issueRes.body.supplierTin).toBe('C9988776655');
+    expect(issueRes.body.supplier?.name).toBe('Contoh Maju Engineering Sdn Bhd');
+    expect(issueRes.body.supplier?.registrationNo).toBe('202401099887');
+    expect(issueRes.body.supplier?.tin).toBe('C9988776655');
 
     // 4. AC3 & AC4: Create a user assigned to multiple companies (Company A & Company B, but NOT Company C) and Project 1
     const subconUserRes = await api
