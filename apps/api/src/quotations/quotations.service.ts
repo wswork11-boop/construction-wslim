@@ -2,12 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { v7 as uuidv7 } from 'uuid';
 import {
   deriveClientCode,
-  deriveProjectCodeFromQuotation,
   formatMoney,
   formatPercent,
+  formatProjectCode,
   formatQuantity,
   formatQuotationBaseNumber,
   formatQuotationRevisionRef,
+  normalizeProjectCode,
   PaginationQuery,
   ProjectStatus,
   QuotationAcceptRequest,
@@ -625,17 +626,50 @@ export class QuotationsService {
 
     const company = await this.companyService.getCompanyById(q.companyId);
 
+    if (opts?.projectCode && user.role !== Role.OWNER) {
+      throw AppException.forbidden(
+        'PROJECT_CODE_OVERRIDE_FORBIDDEN',
+        'Only OWNER can set a custom project code',
+      );
+    }
+
     return this.prisma.$transaction(async (tx: any) => {
       let targetProjectId = q.projectId;
       const contractQuoteRef = formatQuotationRevisionRef(q.number, q.revisionNo);
 
       if (opts?.createProject || opts?.projectCode) {
-        const derivedCode = opts?.projectCode || deriveProjectCodeFromQuotation(q.number);
-        let existingProj = await tx.project.findUnique({ where: { code: derivedCode } });
+        let existingProj: any = null;
+        let allocatedCode: string | null = null;
+
+        if (opts?.projectCode) {
+          allocatedCode = normalizeProjectCode(opts.projectCode);
+          existingProj = await tx.project.findUnique({ where: { code: allocatedCode } });
+        } else if (targetProjectId) {
+          existingProj = await tx.project.findUnique({ where: { id: targetProjectId } });
+        }
+
         if (!existingProj) {
+          if (!allocatedCode) {
+            const year = new Date(Date.now() + 8 * 60 * 60 * 1000).getUTCFullYear();
+            for (let attempt = 0; attempt < 50; attempt++) {
+              const rawSeq = await this.sequenceService.next('P', tx, year, company.code);
+              const candidate = formatProjectCode(rawSeq, company.code);
+              const collision = await tx.project.findUnique({ where: { code: candidate } });
+              if (!collision) {
+                allocatedCode = candidate;
+                break;
+              }
+            }
+            if (!allocatedCode) {
+              throw AppException.conflict(
+                'PROJECT_CODE_GENERATION_FAILED',
+                'Could not allocate a unique project code',
+              );
+            }
+          }
           existingProj = await tx.project.create({
             data: {
-              code: derivedCode,
+              code: allocatedCode,
               name: q.title,
               clientId: q.clientId,
               companyId: q.companyId ?? company.id,

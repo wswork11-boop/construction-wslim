@@ -26,6 +26,27 @@ export function deriveClientCode(name: string, explicitCode?: string | null): st
     .slice(0, 4);
 }
 
+export const PROJECT_CODE_REGEX = /^[A-Z0-9]+(?:-[A-Z0-9]+)*$/;
+
+export function normalizeProjectCode(code: string): string {
+  return code.trim().toUpperCase();
+}
+
+export function formatProjectCode(
+  rawSeqNumber: string,
+  companyCode?: string | null,
+): string {
+  // Converts e.g. CB-P-2026-0001 (or P-2026-0001) -> CB-P26-001 (or P26-001)
+  const match = /^(?:([A-Z0-9]+)-)?P-(\d{4})-(\d+)$/.exec(rawSeqNumber);
+  if (match) {
+    const co = companyCode?.trim().toUpperCase() || match[1];
+    const yy = match[2].slice(-2);
+    const seq3 = String(Number(match[3])).padStart(3, '0');
+    return co ? `${co}-P${yy}-${seq3}` : `P${yy}-${seq3}`;
+  }
+  return rawSeqNumber;
+}
+
 export function cleanProjectCodeToken(projectCode: string): string {
   return projectCode.toUpperCase().replace(/[^A-Z0-9]/g, '');
 }

@@ -236,8 +236,24 @@ export const ClientListQuerySchema = PaginationQuerySchema.extend({
 // Projects
 // ---------------------------------------------------------------------------
 
+export const ProjectCodeSchema = z
+  .string()
+  .trim()
+  .min(3, 'Project code must be at least 3 characters')
+  .max(30, 'Project code must be at most 30 characters')
+  .transform((v) => v.toUpperCase())
+  .refine(
+    (v) => /^[A-Z0-9]+(?:-[A-Z0-9]+)*$/.test(v),
+    'Project code must contain only uppercase letters, numbers, and single hyphens',
+  );
+
+const OptionalProjectCodeSchema = z.preprocess(
+  (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v === null ? undefined : v),
+  ProjectCodeSchema.optional(),
+);
+
 export const ProjectCreateSchema = z.object({
-  code: z.string().min(1).max(30),
+  code: OptionalProjectCodeSchema,
   name: z.string().min(1).max(200),
   clientId: z.string().uuid(),
   companyId: z.string().uuid().nullable().optional(),
@@ -255,7 +271,7 @@ export type ProjectCreate = z.infer<typeof ProjectCreateSchema>;
 
 export const ProjectUpdateSchema = z
   .object({
-    code: z.string().min(1).max(30).optional(),
+    code: ProjectCodeSchema.optional(),
     name: z.string().min(1).max(200).optional(),
     companyId: z.string().uuid().nullable().optional(),
     poNumber: z.string().max(100).nullable().optional(),
@@ -336,7 +352,7 @@ export type QuotationInput = z.infer<typeof QuotationInputSchema>;
 export const QuotationAcceptRequestSchema = z
   .object({
     createProject: z.boolean().optional(),
-    projectCode: z.string().max(30).optional(),
+    projectCode: OptionalProjectCodeSchema,
     poNumber: z.string().max(100).nullable().optional(),
   })
   .optional();

@@ -4,10 +4,12 @@ import {
   deriveClientCode,
   formatMoney,
   formatPercent,
+  formatProjectCode,
   formatQuantity,
   formatQuotationRevisionRef,
   InvoiceStatus,
   InvoiceType,
+  normalizeProjectCode,
   PaginationQuery,
   ProjectCreate,
   ProjectMembersInput,
@@ -25,12 +27,36 @@ import { AppException } from '../common/errors';
 import { parseSort } from '../common/pagination';
 import { ProjectAccessService } from '../common/project-access.service';
 import { CompanyService } from '../company/company.service';
+import { SequenceService } from '../company/sequence.service';
 
 function formatDateOnly(val: Date | string | null | undefined): string | null {
   if (!val) return null;
   if (typeof val === 'string') return val.slice(0, 10);
   return val.toISOString().slice(0, 10);
 }
+
+function getKlYear(): number {
+  const klMs = Date.now() + 8 * 60 * 60 * 1000;
+  return new Date(klMs).getUTCFullYear();
+}
+
+const LINKED_PROJECT_MODELS = [
+  'quotation',
+  'contractItem',
+  'variationOrder',
+  'invoice',
+  'dailyReport',
+  'progressReport',
+  'inspectionReport',
+  'dilapidationReport',
+  'expense',
+  'purchaseOrder',
+  'projectEot',
+  'projectSnag',
+  'projectDrawing',
+  'projectRfi',
+  'siteInstruction',
+] as const;
 
 @Injectable()
 export class ProjectsService {
@@ -39,12 +65,45 @@ export class ProjectsService {
     private readonly auditService: AuditService,
     private readonly projectAccessService: ProjectAccessService,
     private readonly companyService: CompanyService,
+    private readonly sequenceService: SequenceService,
   ) {}
 
-  serializeProject(project: any, viewerRole: Role, includeMembers = false) {
+  private async generateNextProjectCode(tx: any, companyCode?: string | null): Promise<string> {
+    const year = getKlYear();
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const rawSeq = await this.sequenceService.next('P', tx, year, companyCode);
+      const candidate = formatProjectCode(rawSeq, companyCode);
+      const existing = await tx.project.findUnique({ where: { code: candidate } });
+      if (!existing) {
+        return candidate;
+      }
+    }
+    throw AppException.conflict(
+      'PROJECT_CODE_GENERATION_FAILED',
+      'Could not allocate a unique project code',
+    );
+  }
+
+  private async hasLinkedDocuments(client: any, projectId: string): Promise<boolean> {
+    for (const model of LINKED_PROJECT_MODELS) {
+      const delegate = client?.[model];
+      if (!delegate || typeof delegate.count !== 'function') continue;
+      const count = await delegate.count({ where: { projectId } });
+      if (count > 0) return true;
+    }
+    return false;
+  }
+
+  serializeProject(
+    project: any,
+    viewerRole: Role,
+    includeMembers = false,
+    codeLocked?: boolean,
+  ) {
     const base: any = {
       id: project.id,
       code: project.code,
+      ...(codeLocked !== undefined ? { codeLocked } : {}),
       name: project.name,
       clientId: project.clientId,
       companyId: project.companyId ?? null,
@@ -178,14 +237,25 @@ export class ProjectsService {
       throw AppException.notFound('NOT_FOUND', 'Project not found');
     }
     await this.projectAccessService.assertMember(user, id);
-    return this.serializeProject(project, user.role, true);
+    const codeLocked =
+      project.status !== ProjectStatus.DRAFT ||
+      (await this.hasLinkedDocuments(this.prisma, id));
+    return this.serializeProject(project, user.role, true, codeLocked);
   }
 
   async create(user: AuthUser, dto: ProjectCreate) {
-    const code = dto.code.trim();
-    const existingCode = await this.prisma.project.findUnique({ where: { code } });
-    if (existingCode) {
-      throw AppException.conflict('PROJECT_CODE_TAKEN', 'Another project already has this code');
+    const customCode = dto.code ? normalizeProjectCode(dto.code) : undefined;
+    if (customCode) {
+      if (user.role !== Role.OWNER) {
+        throw AppException.forbidden(
+          'PROJECT_CODE_OVERRIDE_FORBIDDEN',
+          'Only OWNER can set a custom project code; leave code blank to auto-generate',
+        );
+      }
+      const existingCode = await this.prisma.project.findUnique({ where: { code: customCode } });
+      if (existingCode) {
+        throw AppException.conflict('PROJECT_CODE_TAKEN', 'Another project already has this code');
+      }
     }
 
     const client = await this.prisma.client.findUnique({ where: { id: dto.clientId } });
@@ -199,6 +269,7 @@ export class ProjectsService {
     const company = await this.companyService.getCompanyById(dto.companyId);
 
     return this.prisma.$transaction(async (tx: any) => {
+      const code = customCode ?? (await this.generateNextProjectCode(tx, company.code));
       const created = await tx.project.create({
         data: {
           code,
@@ -219,7 +290,12 @@ export class ProjectsService {
         include: { client: true, company: true, members: { include: { user: true } } },
       });
 
-      const serialized = this.serializeProject(created, user.role, true);
+      const serialized = this.serializeProject(
+        created,
+        user.role,
+        true,
+        created.status !== ProjectStatus.DRAFT,
+      );
       await this.auditService.log(
         {
           userId: user.id,
@@ -245,15 +321,34 @@ export class ProjectsService {
 
     let code: string | undefined;
     if (dto.code !== undefined) {
-      code = dto.code.trim();
-      if (code !== existing.code) {
-        const conflict = await this.prisma.project.findUnique({ where: { code } });
+      const normalized = normalizeProjectCode(dto.code);
+      if (normalized !== existing.code) {
+        if (user.role !== Role.OWNER) {
+          throw AppException.forbidden(
+            'PROJECT_CODE_EDIT_FORBIDDEN',
+            'Only OWNER can change a project code',
+          );
+        }
+        if (existing.status !== ProjectStatus.DRAFT) {
+          throw AppException.conflict(
+            'PROJECT_CODE_LOCKED',
+            'Project code cannot be changed once the project is no longer in DRAFT',
+          );
+        }
+        if (await this.hasLinkedDocuments(this.prisma, id)) {
+          throw AppException.conflict(
+            'PROJECT_CODE_LOCKED',
+            'Project code is locked because linked documents already exist',
+          );
+        }
+        const conflict = await this.prisma.project.findUnique({ where: { code: normalized } });
         if (conflict) {
           throw AppException.conflict(
             'PROJECT_CODE_TAKEN',
             'Another project already has this code',
           );
         }
+        code = normalized;
       }
     }
 
@@ -287,7 +382,9 @@ export class ProjectsService {
         include: { client: true, company: true, members: { include: { user: true } } },
       });
 
-      const serialized = this.serializeProject(updated, user.role, true);
+      const codeLocked =
+        updated.status !== ProjectStatus.DRAFT || (await this.hasLinkedDocuments(tx, id));
+      const serialized = this.serializeProject(updated, user.role, true, codeLocked);
       await this.auditService.log(
         {
           userId: user.id,

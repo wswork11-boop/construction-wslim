@@ -8,6 +8,7 @@ import { activeProjectStore } from '../lib/active-project';
 export const ProjectsPage: React.FC = () => {
   const { user } = authStore.getState();
   const canWrite = user?.role === Role.OWNER || user?.role === Role.OFFICE;
+  const isOwner = user?.role === Role.OWNER;
   const isSiteStaff = user?.role === Role.SITE_STAFF;
 
   const [projects, setProjects] = useState<any[]>([]);
@@ -67,21 +68,30 @@ export const ProjectsPage: React.FC = () => {
     loadData();
   }, []);
 
+  const selectedCompany = companies.find((c) => c.id === companyId) || companies[0];
+  const yy = String(new Date().getFullYear()).slice(-2);
+  const autoCodeHint = selectedCompany?.code
+    ? `${String(selectedCompany.code).toUpperCase()}-P${yy}-NNN`
+    : `P${yy}-NNN`;
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     try {
+      const payload: Record<string, any> = {
+        name,
+        clientId,
+        companyId: companyId || null,
+        siteAddress: siteAddress || null,
+        remarks: remarks.trim() || null,
+        status,
+      };
+      if (isOwner && code.trim()) {
+        payload.code = code.trim().toUpperCase();
+      }
       await apiFetch('/projects', {
         method: 'POST',
-        body: JSON.stringify({
-          code,
-          name,
-          clientId,
-          companyId: companyId || null,
-          siteAddress: siteAddress || null,
-          remarks: remarks.trim() || null,
-          status,
-        }),
+        body: JSON.stringify(payload),
       });
       setShowForm(false);
       setCode('');
@@ -153,13 +163,21 @@ export const ProjectsPage: React.FC = () => {
           <h2>New project</h2>
           <form onSubmit={handleCreate} className="grid g3">
             <div>
-              <label>Project code</label>
-              <input
-                required
-                placeholder="P26-009"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-              />
+              <label>
+                Project code{' '}
+                <span className="small muted">
+                  {isOwner ? '(optional override)' : '(auto-generated)'}
+                </span>
+              </label>
+              {isOwner ? (
+                <input
+                  placeholder={`Auto: ${autoCodeHint}`}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.toUpperCase())}
+                />
+              ) : (
+                <input disabled value={`Auto: ${autoCodeHint}`} readOnly />
+              )}
             </div>
             <div>
               <label>Project name</label>

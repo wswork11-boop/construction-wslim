@@ -194,22 +194,36 @@ describe('Spec 01 - Foundation e2e (AC1 - AC8)', () => {
     expect(dupClientRes.status).toBe(409);
     expect(dupClientRes.body.code).toBe('CLIENT_EMAIL_TAKEN');
 
-    // Create two projects
+    // Create two projects (OFFICE gets auto-generated {COMP}-P{YY}-{NNN} codes)
     const p1Res = await testRequest(app)
       .post('/api/v1/projects')
       .set('Authorization', `Bearer ${officeToken}`)
       .send({
-        code: 'P-2026-003',
         name: 'Shoplot renovation, Jalan Bunga',
         clientId,
         status: 'ACTIVE',
       });
     expect(p1Res.status).toBe(201);
+    expect(p1Res.body.code).toMatch(/^(?:[A-Z0-9]+-)?P\d{2}-\d{3,}$/);
+    expect(p1Res.body.codeLocked).toBe(true);
     project1Id = p1Res.body.id;
 
-    const p2Res = await testRequest(app)
+    // Spec 14 AC2: OFFICE cannot override project code on create
+    const officeOverrideRes = await testRequest(app)
       .post('/api/v1/projects')
       .set('Authorization', `Bearer ${officeToken}`)
+      .send({
+        code: 'MANUAL-001',
+        name: 'Unauthorized custom code',
+        clientId,
+      });
+    expect(officeOverrideRes.status).toBe(403);
+    expect(officeOverrideRes.body.code).toBe('PROJECT_CODE_OVERRIDE_FORBIDDEN');
+
+    // OWNER can override project code on create
+    const p2Res = await testRequest(app)
+      .post('/api/v1/projects')
+      .set('Authorization', `Bearer ${ownerToken}`)
       .send({
         code: 'P-2026-005',
         name: 'Taman Indah bungalow',
@@ -217,19 +231,53 @@ describe('Spec 01 - Foundation e2e (AC1 - AC8)', () => {
         status: 'ACTIVE',
       });
     expect(p2Res.status).toBe(201);
+    expect(p2Res.body.code).toBe('P-2026-005');
     project2Id = p2Res.body.id;
 
     // AC6: duplicate project code returns 409 PROJECT_CODE_TAKEN
     const dupProjRes = await testRequest(app)
       .post('/api/v1/projects')
-      .set('Authorization', `Bearer ${officeToken}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
       .send({
-        code: 'P-2026-003',
+        code: 'P-2026-005',
         name: 'Duplicate Code Project',
         clientId,
       });
     expect(dupProjRes.status).toBe(409);
     expect(dupProjRes.body.code).toBe('PROJECT_CODE_TAKEN');
+
+    // Spec 14 AC4: OWNER can rename a DRAFT project with 0 linked docs, but not an ACTIVE project
+    const draftProjRes = await testRequest(app)
+      .post('/api/v1/projects')
+      .set('Authorization', `Bearer ${officeToken}`)
+      .send({
+        name: 'Draft Renovation Job',
+        clientId,
+        status: 'DRAFT',
+      });
+    expect(draftProjRes.status).toBe(201);
+    expect(draftProjRes.body.codeLocked).toBe(false);
+
+    const officeRenameRes = await testRequest(app)
+      .patch(`/api/v1/projects/${draftProjRes.body.id}`)
+      .set('Authorization', `Bearer ${officeToken}`)
+      .send({ code: 'CB-P26-900' });
+    expect(officeRenameRes.status).toBe(403);
+    expect(officeRenameRes.body.code).toBe('PROJECT_CODE_EDIT_FORBIDDEN');
+
+    const ownerRenameDraftRes = await testRequest(app)
+      .patch(`/api/v1/projects/${draftProjRes.body.id}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ code: 'CB-P26-900' });
+    expect(ownerRenameDraftRes.status).toBe(200);
+    expect(ownerRenameDraftRes.body.code).toBe('CB-P26-900');
+
+    const ownerRenameActiveRes = await testRequest(app)
+      .patch(`/api/v1/projects/${project2Id}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ code: 'CB-P26-901' });
+    expect(ownerRenameActiveRes.status).toBe(409);
+    expect(ownerRenameActiveRes.body.code).toBe('PROJECT_CODE_LOCKED');
 
     // Assign Kumar (SITE_STAFF) ONLY to project 1
     const memRes = await testRequest(app)

@@ -69,6 +69,11 @@ export const ProjectDetailPage: React.FC = () => {
   const [remarksDraft, setRemarksDraft] = useState('');
   const [savingRemarks, setSavingRemarks] = useState(false);
 
+  // Project code rename (OWNER only, while DRAFT & unlocked)
+  const [editingCode, setEditingCode] = useState(false);
+  const [codeDraft, setCodeDraft] = useState('');
+  const [savingCode, setSavingCode] = useState(false);
+
   const [error, setError] = useState<string | null>(null);
 
   const loadProject = async () => {
@@ -76,6 +81,7 @@ export const ProjectDetailPage: React.FC = () => {
     try {
       const p = await apiFetch(`/projects/${id}`);
       setProject(p);
+      setCodeDraft(p.code || '');
       setRemarksDraft(p.remarks || '');
       setSelectedUserIds((p.members || []).map((m: any) => m.userId));
 
@@ -266,9 +272,75 @@ export const ProjectDetailPage: React.FC = () => {
     <div>
       <div className="top">
         <div>
-          <h1>
-            {project.code} {project.name}
-          </h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            {editingCode ? (
+              <>
+                <input
+                  style={{ width: 180 }}
+                  value={codeDraft}
+                  onChange={(e) => setCodeDraft(e.target.value.toUpperCase())}
+                  placeholder="e.g. CB-P26-001"
+                />
+                <button
+                  type="button"
+                  className="btn pri sm"
+                  disabled={savingCode || !codeDraft.trim()}
+                  onClick={async () => {
+                    setSavingCode(true);
+                    setError(null);
+                    try {
+                      const updated = await apiFetch(`/projects/${project.id}`, {
+                        method: 'PATCH',
+                        body: JSON.stringify({ code: codeDraft.trim().toUpperCase() }),
+                      });
+                      setProject(updated);
+                      setCodeDraft(updated.code || '');
+                      setEditingCode(false);
+                    } catch (err: any) {
+                      setError(err.message);
+                    } finally {
+                      setSavingCode(false);
+                    }
+                  }}
+                >
+                  {savingCode ? 'Saving...' : 'Save code'}
+                </button>
+                <button
+                  type="button"
+                  className="btn sm"
+                  onClick={() => {
+                    setCodeDraft(project.code || '');
+                    setEditingCode(false);
+                  }}
+                >
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <>
+                <h1 style={{ margin: 0 }}>
+                  {project.code} {project.name}
+                </h1>
+                {user?.role === Role.OWNER && !project.codeLocked && (
+                  <button
+                    type="button"
+                    className="btn sm"
+                    onClick={() => {
+                      setCodeDraft(project.code || '');
+                      setEditingCode(true);
+                    }}
+                  >
+                    Edit code
+                  </button>
+                )}
+                {project.codeLocked && (
+                  <span className="pill" title="Project code is locked once active or linked to documents">
+                    Code locked
+                  </span>
+                )}
+              </>
+            )}
+          </div>
           <span className="muted">
             Client: <b>{project.client?.name}</b> ({project.client?.code})
             {project.contractQuoteRef ? ` · Contract Quote: ${project.contractQuoteRef}` : ''}
