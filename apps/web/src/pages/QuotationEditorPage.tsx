@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { QuotationCalculator } from '@construction/shared';
-import { apiFetch } from '../lib/api';
+import { apiFetch, resolveFileUrl } from '../lib/api';
 import { activeProjectStore } from '../lib/active-project';
 
 interface EditableItem {
@@ -244,7 +244,7 @@ export const QuotationEditorPage: React.FC = () => {
     if (!id || isNew) return;
     try {
       const res = await apiFetch(`/quotations/${id}/pdf`);
-      window.open(res.url, '_blank');
+      window.open(resolveFileUrl(res.url), '_blank');
     } catch (err: any) {
       setError(err.message);
     }

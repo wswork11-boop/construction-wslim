@@ -69,7 +69,22 @@ export class FilesService {
       this.configService.get<string>('S3_PROVIDER') === 's3' &&
       !endpoint.includes('localhost:9000');
     const port = this.configService.get<number>('API_PORT') || 3000;
-    this.apiBaseUrl = `http://localhost:${port}/api/v1`;
+    const explicitPublicUrl =
+      this.configService.get<string>('API_PUBLIC_URL') || process.env.API_PUBLIC_URL;
+    const railwayDomain =
+      this.configService.get<string>('RAILWAY_PUBLIC_DOMAIN') ||
+      process.env.RAILWAY_PUBLIC_DOMAIN;
+    const renderUrl = process.env.RENDER_EXTERNAL_URL;
+    const rawOrigin = explicitPublicUrl
+      ? explicitPublicUrl
+      : railwayDomain
+        ? railwayDomain.startsWith('http')
+          ? railwayDomain
+          : `https://${railwayDomain}`
+        : renderUrl
+          ? renderUrl
+          : `http://localhost:${port}`;
+    this.apiBaseUrl = `${rawOrigin.replace(/\/$/, '').replace(/\/api\/v1$/, '')}/api/v1`;
 
     this.s3 = new S3Client({
       region: this.configService.get<string>('S3_REGION') || 'ap-southeast-1',

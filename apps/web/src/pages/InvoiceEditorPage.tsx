@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ClaimCalculator, Role } from '@construction/shared';
-import { apiFetch } from '../lib/api';
+import { apiFetch, resolveFileUrl } from '../lib/api';
 import { authStore } from '../lib/auth';
 import { activeProjectStore } from '../lib/active-project';
 
@@ -271,7 +271,7 @@ export const InvoiceEditorPage: React.FC = () => {
     if (!id || isNew) return;
     try {
       const res = await apiFetch(`/invoices/${id}/pdf`);
-      window.open(res.url, '_blank');
+      window.open(resolveFileUrl(res.url), '_blank');
     } catch (err: any) {
       setError(err.message);
     }

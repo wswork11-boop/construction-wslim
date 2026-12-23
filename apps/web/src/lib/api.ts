@@ -17,6 +17,20 @@ const API_BASE = effectiveBase
   ? `${effectiveBase.replace(/\/$/, '').replace(/\/api\/v1$/, '')}/api/v1`
   : '/api/v1';
 
+export function resolveFileUrl(url: string): string {
+  if (!url) return url;
+  const apiOrigin = effectiveBase
+    ? effectiveBase.replace(/\/$/, '').replace(/\/api\/v1$/, '')
+    : '';
+  if (url.startsWith('/') && apiOrigin) {
+    return `${apiOrigin}${url}`;
+  }
+  if (!isLocalHost && apiOrigin && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(url)) {
+    return url.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, apiOrigin);
+  }
+  return url;
+}
+
 let refreshInFlight: Promise<string | null> | null = null;
 
 async function refreshAccessToken(): Promise<string | null> {

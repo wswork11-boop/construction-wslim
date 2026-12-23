@@ -3,6 +3,8 @@ import { z } from 'zod';
 export const EnvSchema = z.object({
   DATABASE_URL: z.string().min(1).default('postgresql://construction:construction@localhost:5432/construction?schema=public'),
   API_PORT: z.coerce.number().int().positive().default(3000),
+  API_PUBLIC_URL: z.string().url().optional(),
+  RAILWAY_PUBLIC_DOMAIN: z.string().min(1).optional(),
   WEB_ORIGIN: z.string().default('http://localhost:5173'),
   JWT_ACCESS_SECRET: z.string().min(8).default('dev-access-secret-do-not-use-in-prod'),
   JWT_REFRESH_SECRET: z.string().min(8).default('dev-refresh-secret-do-not-use-in-prod'),
